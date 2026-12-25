@@ -19,11 +19,14 @@ import kotlinx.coroutines.withContext
 import vn.personal.coithi.BuildConfig
 import vn.personal.coithi.data.AuthUserInfo
 import vn.personal.coithi.data.BackupAndExportHelper
+import vn.personal.coithi.data.CalendarSyncHelper
 import vn.personal.coithi.data.FirebaseSyncRepository
 import vn.personal.coithi.data.GitHubReleaseInfo
 import vn.personal.coithi.data.GitHubUpdateChecker
 import vn.personal.coithi.data.IncomeSettings
 import vn.personal.coithi.data.LocalScheduleStore
+import vn.personal.coithi.data.OneUniImportHelper
+import vn.personal.coithi.data.OneUniSyncCandidate
 import vn.personal.coithi.data.PdfReportExporter
 import vn.personal.coithi.data.PeriodTimeSlot
 import vn.personal.coithi.data.ReminderSettings
@@ -64,6 +67,7 @@ data class CoithiUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val scheduleFilter: ScheduleFilter = ScheduleFilter.ALL,
+    val searchQuery: String = "",
     val incomeSelectedMonth: String = "all",
     val incomeShowDates: Boolean = true,
     val nowMillis: Long = System.currentTimeMillis(),
@@ -72,7 +76,9 @@ data class CoithiUiState(
     val isSyncing: Boolean = false,
     val availableUpdate: GitHubReleaseInfo? = null,
     val checkingUpdate: Boolean = false,
-    val pendingExcelImport: List<ScheduleItem>? = null
+    val pendingExcelImport: List<ScheduleItem>? = null,
+    val pendingSyncCandidates: List<OneUniSyncCandidate>? = null,
+    val scanningOneUni: Boolean = false
 )
 
 class CoithiViewModel(application: Application) : AndroidViewModel(application) {
@@ -340,6 +346,133 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
             viewModelScope.launch { firebase.batchAddSchedules(uid, toAdd) }
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun updateScheduleNoteQuick(schedule: ScheduleItem, newNote: String) {
+        val updated = schedule.copy(note = newNote.trim())
+        upsertSchedule(updated, isNew = false)
+    }
+
+    fun notifyCopiedShareText() {
+        emitMessage("Đã sao chép thông tin ca coi thi")
+    }
+
+    fun importFromOneUniImages(uris: List<Uri>) {
+        if (uris.isEmpty() || _uiState.value.scanningOneUni) return
+        _uiState.update { it.copy(scanningOneUni = true) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                OneUniImportHelper.scanImagesFromUris(
+                    context = getApplication(),
+                    uris = uris,
+                    existingSchedules = _uiState.value.schedules
+                )
+            }
+            _uiState.update { it.copy(scanningOneUni = false) }
+            res.onSuccess { candidates ->
+                if (candidates.isEmpty()) {
+                    emitMessage("Không nhận diện được ca coi thi từ ảnh đã chọn")
+                } else {
+                    _uiState.update { it.copy(pendingSyncCandidates = candidates) }
+                }
+            }.onFailure { err ->
+                emitMessage("Lỗi đọc ảnh: ${err.localizedMessage ?: err.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun syncRoomsFromSystemCalendar() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            val timeMap = ScheduleCalculator.activeTimeMap(state.schoolSettings)
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val events = CalendarSyncHelper.readSystemCalendarEvents(getApplication())
+                    CalendarSyncHelper.matchCalendarEvents(events, state.schedules, timeMap)
+                }
+            }
+            res.onSuccess { candidates ->
+                if (candidates.isEmpty()) {
+                    emitMessage("Không tìm thấy lịch có phòng thi mới trong Lịch điện thoại")
+                } else {
+                    _uiState.update { it.copy(pendingSyncCandidates = candidates) }
+                }
+            }.onFailure { err ->
+                emitMessage("Không đọc được Lịch điện thoại: ${err.localizedMessage}")
+            }
+        }
+    }
+
+    fun toggleSyncCandidate(key: String) {
+        _uiState.update { state ->
+            state.copy(
+                pendingSyncCandidates = state.pendingSyncCandidates?.map { cand ->
+                    if (cand.key == key) cand.copy(selected = !cand.selected) else cand
+                }
+            )
+        }
+    }
+
+    fun dismissSyncCandidates() {
+        _uiState.update { it.copy(pendingSyncCandidates = null) }
+    }
+
+    fun confirmSyncCandidates() {
+        val selected = _uiState.value.pendingSyncCandidates?.filter { it.selected } ?: return
+        _uiState.update { it.copy(pendingSyncCandidates = null) }
+        if (selected.isEmpty()) return
+
+        var updatedCount = 0
+        var addedCount = 0
+        val current = _uiState.value.schedules.toMutableList()
+        val toAdd = mutableListOf<ScheduleItem>()
+        val toUpsertCloud = mutableListOf<Pair<ScheduleItem, Boolean>>()
+
+        for (cand in selected) {
+            if (cand.targetScheduleId != null) {
+                val idx = current.indexOfFirst { it.id == cand.targetScheduleId }
+                if (idx >= 0) {
+                    val updatedItem = current[idx].copy(note = cand.proposedNote)
+                    current[idx] = updatedItem
+                    toUpsertCloud += updatedItem to false
+                    updatedCount++
+                }
+            } else {
+                val newItem = ScheduleItem(
+                    id = UUID.randomUUID().toString(),
+                    subject = cand.subject,
+                    examDateMillis = ScheduleCalculator.normalizeDateToLocalMidnight(cand.examDateMillis),
+                    startPeriod = cand.startPeriod,
+                    endPeriod = cand.endPeriod,
+                    note = cand.proposedNote
+                )
+                toAdd += newItem
+                toUpsertCloud += newItem to true
+                addedCount++
+            }
+        }
+
+        val finalList = toAdd + current
+        persistLocalSchedules(finalList)
+
+        val summary = buildList {
+            if (updatedCount > 0) add("cập nhật phòng $updatedCount ca")
+            if (addedCount > 0) add("thêm mới $addedCount ca")
+        }.joinToString(", ")
+        emitMessage("Đã $summary")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch {
+                toUpsertCloud.forEach { (item, isNew) ->
+                    firebase.upsertSchedule(uid, item, isNew)
+                }
+            }
         }
     }
 

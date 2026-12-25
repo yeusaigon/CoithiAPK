@@ -7,13 +7,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.personal.coithi.data.BackupAndExportHelper
+import vn.personal.coithi.data.CalendarSyncHelper
 import vn.personal.coithi.data.CountdownUrgency
 import vn.personal.coithi.data.ExamType
 import vn.personal.coithi.data.GitHubUpdateChecker
 import vn.personal.coithi.data.IncomeSettings
+import vn.personal.coithi.data.OneUniImportHelper
 import vn.personal.coithi.data.ScheduleCalculator
 import vn.personal.coithi.data.ScheduleItem
 import vn.personal.coithi.data.SchoolSettings
+import vn.personal.coithi.data.SystemCalendarEvent
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.data.XlsxHelper
 import vn.personal.coithi.reminder.ExamReminderScheduler
@@ -221,5 +224,102 @@ class CoithiCoreTest {
 
         val triggerEveningBefore = ExamReminderScheduler.computeTriggerMillis(item, TkbDefaults.iuhTimeMap, -1)
         assertEquals(timeOn(2026, 12, 25, 20, 0), triggerEveningBefore)
+    }
+
+    @Test
+    fun dayInsightsAndSearch_detectConflictsAndNormalizeQueries() {
+        val day = dateAtMidnight(2026, 12, 19)
+        val s1 = ScheduleItem(id = "1", subject = "Công nghệ thông tin", examDateMillis = day, startPeriod = 1, endPeriod = 2, note = "Phòng X11.04")
+        val s2 = ScheduleItem(id = "2", subject = "Toán rời rạc", examDateMillis = day, startPeriod = 2, endPeriod = 4, note = "Phòng H3.01")
+        val s3 = ScheduleItem(id = "3", subject = "Triết học", examDateMillis = day, startPeriod = 7, endPeriod = 9, note = "")
+
+        val insights = ScheduleCalculator.computeDayInsights(listOf(s1, s2, s3))
+        assertEquals(3, insights["1"]?.sameDayCount)
+        assertTrue(insights["1"]?.hasConflict == true)
+        assertEquals("Toán rời rạc", insights["1"]?.conflictSubject)
+        assertFalse(insights["3"]?.hasConflict == true)
+        assertEquals(3, insights["3"]?.shiftIndex)
+
+        val byRoom = ScheduleCalculator.filterSchedulesByQuery(listOf(s1, s2, s3), "x11.04")
+        assertEquals(listOf(s1), byRoom)
+
+        val byUnaccentedSubj = ScheduleCalculator.filterSchedulesByQuery(listOf(s1, s2, s3), "triet hoc")
+        assertEquals(listOf(s3), byUnaccentedSubj)
+    }
+
+    @Test
+    fun oneUniOcrParser_parsesExamCardsAndMatchesExistingRoom() {
+        val ocrSample = """
+            Tuan 50
+            14/12 - 20/12/2026
+            Th 7, 19/12
+            4 ca hoc
+            Lich coi thi
+            Cong nghe thong tin
+            trong chuyen doi so
+            TIET 1 - 2
+            X11.04
+            Thoi gian thi: 60
+            Hinh thuc thi: Trac nghiem
+            Nhom: 2
+            Lich coi thi
+            Cong nghe thong tin
+            trong chuyen doi so
+            TIET 3 - 4
+            X11.04
+            Thoi gian thi: 60
+            Hinh thuc thi: Trac nghiem
+            Nhom: 2
+        """.trimIndent()
+
+        val parsed = OneUniImportHelper.parseOneUniOcrText(ocrSample, defaultYear = 2026)
+        assertEquals(2, parsed.size)
+        assertEquals("Cong nghe thong tin trong chuyen doi so", parsed[0].subject)
+        assertEquals(1, parsed[0].startPeriod)
+        assertEquals(2, parsed[0].endPeriod)
+        assertEquals("X11.04", parsed[0].room)
+        assertEquals(3, parsed[1].startPeriod)
+        assertEquals(4, parsed[1].endPeriod)
+
+        val existing = listOf(
+            ScheduleItem(
+                id = "ex1",
+                subject = "Công nghệ thông tin trong chuyển đổi số",
+                examDateMillis = dateAtMidnight(2026, 12, 19),
+                startPeriod = 1,
+                endPeriod = 2
+            )
+        )
+        val candidates = OneUniImportHelper.matchParsedExamsWithSchedules(parsed, existing, "Ảnh OneUni")
+        assertEquals(2, candidates.size)
+        assertTrue(candidates[0].isRoomUpdate)
+        assertEquals("ex1", candidates[0].targetScheduleId)
+        assertTrue(candidates[0].proposedNote.contains("X11.04"))
+        assertFalse(candidates[1].isRoomUpdate)
+    }
+
+    @Test
+    fun calendarSync_matchesLocationToExistingExam() {
+        val exam = ScheduleItem(
+            id = "cal_target",
+            subject = "Toán cao cấp",
+            examDateMillis = dateAtMidnight(2026, 12, 26),
+            startPeriod = 1,
+            endPeriod = 2
+        )
+        val events = listOf(
+            SystemCalendarEvent(
+                id = 99L,
+                title = "Coi thi: Toán cao cấp",
+                location = "B2.05",
+                description = "",
+                startMillis = timeOn(2026, 12, 26, 6, 30),
+                endMillis = timeOn(2026, 12, 26, 8, 10)
+            )
+        )
+        val matches = CalendarSyncHelper.matchCalendarEvents(events, listOf(exam), TkbDefaults.iuhTimeMap)
+        assertEquals(1, matches.size)
+        assertTrue(matches[0].isRoomUpdate)
+        assertEquals("Phòng B2.05", matches[0].proposedNote)
     }
 }

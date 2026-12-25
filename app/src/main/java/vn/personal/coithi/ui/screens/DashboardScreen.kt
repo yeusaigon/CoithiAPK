@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,22 +39,31 @@ import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -102,14 +112,21 @@ fun DashboardScreen(
     onDismissExportIcsDialog: () -> Unit,
     onDismissDeleteUpcomingDialog: () -> Unit,
     onSelectFilter: (ScheduleFilter) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     onOpenAddSchedule: () -> Unit,
     onOpenImportExcel: () -> Unit,
+    onOpenScanOneUni: () -> Unit,
+    onQuickUpdateRoom: (ScheduleItem, String) -> Unit,
+    onCopySchedule: (String) -> Unit,
     onEditSchedule: (ScheduleItem) -> Unit,
     onDeleteSchedule: (ScheduleItem) -> Unit,
     onExportIcs: (List<ScheduleItem>, String) -> Unit,
     onDeleteUpcomingByMonths: (Set<String>) -> Unit,
     onConfirmExcelImport: () -> Unit,
-    onDismissExcelImport: () -> Unit
+    onDismissExcelImport: () -> Unit,
+    onToggleSyncCandidate: (String) -> Unit,
+    onConfirmSyncCandidates: () -> Unit,
+    onDismissSyncCandidates: () -> Unit
 ) {
     val semantic = LocalSemanticTokens.current
     val context = LocalContext.current
@@ -120,12 +137,19 @@ fun DashboardScreen(
     val upcomingAll = remember(state.schedules, state.nowMillis, timeMap) {
         ScheduleCalculator.upcomingSchedules(state.schedules, state.nowMillis, timeMap)
     }
+    val dayInsights = remember(state.schedules) {
+        ScheduleCalculator.computeDayInsights(state.schedules)
+    }
+    val roomSuggestions = remember(state.schedules) {
+        ScheduleCalculator.extractRoomSuggestions(state.schedules)
+    }
     val nextUpcoming = upcomingAll.firstOrNull()
     val countdown = remember(nextUpcoming, state.nowMillis, timeMap) {
         ScheduleCalculator.computeCountdown(nextUpcoming, state.nowMillis, timeMap)
     }
-    val filteredUpcoming = remember(upcomingAll, state.scheduleFilter, state.nowMillis) {
-        ScheduleCalculator.filterUpcoming(upcomingAll, state.scheduleFilter, state.nowMillis)
+    val filteredUpcoming = remember(upcomingAll, state.scheduleFilter, state.searchQuery, state.nowMillis) {
+        val byPeriod = ScheduleCalculator.filterUpcoming(upcomingAll, state.scheduleFilter, state.nowMillis)
+        ScheduleCalculator.filterSchedulesByQuery(byPeriod, state.searchQuery)
     }
     val grouped = remember(filteredUpcoming) {
         filteredUpcoming.groupBy { ScheduleCalculator.monthKey(it.examDateMillis) }
@@ -144,6 +168,7 @@ fun DashboardScreen(
 
     var showStatsCardBody by remember { mutableStateOf(true) }
     var deleteTarget by remember { mutableStateOf<ScheduleItem?>(null) }
+    var quickRoomTarget by remember { mutableStateOf<ScheduleItem?>(null) }
 
     val openGoogleCalendar: (ScheduleItem) -> Unit = { item ->
         val url = BackupAndExportHelper.buildGoogleCalendarUrl(item, timeMap)
@@ -196,6 +221,13 @@ fun DashboardScreen(
                     allCount = upcomingAll.size,
                     onSelectFilter = onSelectFilter
                 )
+                DashboardSearchField(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchQueryChange
+                )
+                if (state.scanningOneUni) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -206,8 +238,11 @@ fun DashboardScreen(
                         item {
                             DashboardEmptyState(
                                 hasTotalSchedules = state.schedules.isNotEmpty(),
+                                hasSearchQuery = state.searchQuery.isNotBlank(),
+                                onClearSearch = { onSearchQueryChange("") },
                                 onAddSchedule = onOpenAddSchedule,
-                                onImportExcel = onOpenImportExcel
+                                onImportExcel = onOpenImportExcel,
+                                onScanOneUni = onOpenScanOneUni
                             )
                         }
                     } else {
@@ -219,6 +254,11 @@ fun DashboardScreen(
                                 ScheduleItemCard(
                                     schedule = schedule,
                                     timeMap = timeMap,
+                                    insight = dayInsights[schedule.id],
+                                    onQuickRoomClick = { quickRoomTarget = schedule },
+                                    onCopySummary = {
+                                        onCopySchedule(ScheduleCalculator.formatShareSummary(schedule, timeMap))
+                                    },
                                     onAddGoogleCalendar = { openGoogleCalendar(schedule) },
                                     onExportSingleIcs = {
                                         onExportIcs(listOf(schedule), "lich_coi_thi_${schedule.id.take(8)}.ics")
@@ -241,6 +281,12 @@ fun DashboardScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (state.scanningOneUni) {
+                item {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
             item {
                 HeroCountdownSection(
                     nextUpcoming = nextUpcoming,
@@ -264,19 +310,28 @@ fun DashboardScreen(
             }
 
             item {
-                FilterSegmentBar(
-                    selectedFilter = state.scheduleFilter,
-                    allCount = upcomingAll.size,
-                    onSelectFilter = onSelectFilter
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterSegmentBar(
+                        selectedFilter = state.scheduleFilter,
+                        allCount = upcomingAll.size,
+                        onSelectFilter = onSelectFilter
+                    )
+                    DashboardSearchField(
+                        query = state.searchQuery,
+                        onQueryChange = onSearchQueryChange
+                    )
+                }
             }
 
             if (filteredUpcoming.isEmpty()) {
                 item {
                     DashboardEmptyState(
                         hasTotalSchedules = state.schedules.isNotEmpty(),
+                        hasSearchQuery = state.searchQuery.isNotBlank(),
+                        onClearSearch = { onSearchQueryChange("") },
                         onAddSchedule = onOpenAddSchedule,
-                        onImportExcel = onOpenImportExcel
+                        onImportExcel = onOpenImportExcel,
+                        onScanOneUni = onOpenScanOneUni
                     )
                 }
             } else {
@@ -288,6 +343,11 @@ fun DashboardScreen(
                         ScheduleItemCard(
                             schedule = schedule,
                             timeMap = timeMap,
+                            insight = dayInsights[schedule.id],
+                            onQuickRoomClick = { quickRoomTarget = schedule },
+                            onCopySummary = {
+                                onCopySchedule(ScheduleCalculator.formatShareSummary(schedule, timeMap))
+                            },
                             onAddGoogleCalendar = { openGoogleCalendar(schedule) },
                             onExportSingleIcs = {
                                 onExportIcs(listOf(schedule), "lich_coi_thi_${schedule.id.take(8)}.ics")
@@ -515,6 +575,200 @@ fun DashboardScreen(
             }
         )
     }
+
+    // 1-Tap Quick Room / Note Editor Dialog
+    quickRoomTarget?.let { target ->
+        var noteText by remember(target.id) { mutableStateOf(target.note) }
+        AlertDialog(
+            onDismissRequest = { quickRoomTarget = null },
+            title = { Text("Cập nhật phòng thi") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${target.subject} • ${ScheduleCalculator.formatShortDate(target.examDateMillis)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        label = { Text("Phòng thi / Ghi chú") },
+                        placeholder = { Text("Ví dụ: Phòng X11.04") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (roomSuggestions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            roomSuggestions.forEach { suggestion ->
+                                FilterChip(
+                                    selected = noteText == suggestion,
+                                    onClick = { noteText = suggestion },
+                                    label = { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onQuickUpdateRoom(target, noteText)
+                        quickRoomTarget = null
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Lưu phòng")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { quickRoomTarget = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Đóng")
+                }
+            }
+        )
+    }
+
+    // OneUni / Calendar Room Sync Preview Dialog
+    val syncCandidates = state.pendingSyncCandidates
+    if (syncCandidates != null) {
+        val selectedCount = syncCandidates.count { it.selected }
+        AlertDialog(
+            onDismissRequest = onDismissSyncCandidates,
+            title = { Text("Kết quả đồng bộ (${syncCandidates.size} ca)") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .height(300.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    syncCandidates.forEach { cand ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (cand.selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onToggleSyncCandidate(cand.key) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Checkbox(checked = cand.selected, onCheckedChange = null)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (cand.isRoomUpdate) semantic.successContainer
+                                            else MaterialTheme.colorScheme.tertiaryContainer
+                                        ) {
+                                            Text(
+                                                text = if (cand.isRoomUpdate) "Cập nhật phòng" else "Thêm ca mới",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (cand.isRoomUpdate) semantic.onSuccessContainer
+                                                else MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = cand.sourceLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = cand.subject,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${ScheduleCalculator.formatShortDate(cand.examDateMillis)} • Tiết ${cand.startPeriod} - ${cand.endPeriod}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (cand.proposedNote.isNotBlank()) {
+                                        Text(
+                                            text = cand.proposedNote,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = selectedCount > 0,
+                    onClick = onConfirmSyncCandidates,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Áp dụng ($selectedCount)")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissSyncCandidates,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Đóng")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DashboardSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text("Tìm theo môn thi, phòng thi, ngày...") },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = "Tìm kiếm",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Xóa tìm kiếm"
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable
@@ -630,11 +884,15 @@ private fun HeroCountdownSection(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
+                        val timeLine = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap)
+                        val roomPart = nextUpcoming.note.trim().takeIf { it.isNotEmpty() }?.let { " • $it" }.orEmpty()
                         Text(
-                            text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
+                            text = "$timeLine$roomPart",
                             color = Color(0xFFDBEAFE),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -859,8 +1117,11 @@ private fun FilterSegmentBar(
 @Composable
 private fun DashboardEmptyState(
     hasTotalSchedules: Boolean,
+    hasSearchQuery: Boolean,
+    onClearSearch: () -> Unit,
     onAddSchedule: () -> Unit,
-    onImportExcel: () -> Unit
+    onImportExcel: () -> Unit,
+    onScanOneUni: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -889,43 +1150,69 @@ private fun DashboardEmptyState(
                 }
             }
             Text(
-                text = if (!hasTotalSchedules) "Chưa có lịch coi thi" else "Không có lịch phù hợp",
+                text = when {
+                    hasSearchQuery -> "Không tìm thấy kết quả phù hợp"
+                    !hasTotalSchedules -> "Chưa có lịch coi thi"
+                    else -> "Không có lịch phù hợp"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Thêm lịch thủ công hoặc nhập nhanh từ tệp Excel (.xlsx).",
+                text = if (hasSearchQuery) {
+                    "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm."
+                } else {
+                    "Thêm lịch thủ công, nhập Excel (.xlsx) hoặc quét ảnh OneUni."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            if (hasSearchQuery) {
                 Button(
-                    onClick = onAddSchedule,
+                    onClick = onClearSearch,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Thêm lịch", style = MaterialTheme.typography.labelLarge)
+                    Text("Xóa tìm kiếm", style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(
-                    onClick = onImportExcel,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Button(
+                        onClick = onAddSchedule,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Thêm lịch", style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = onImportExcel,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Nhập Excel", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                TextButton(
+                    onClick = onScanOneUni,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nhập Excel", style = MaterialTheme.typography.labelLarge)
+                    Text("Quét ảnh lịch OneUni", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -991,6 +1278,9 @@ private fun StatTile(
 private fun ScheduleItemCard(
     schedule: ScheduleItem,
     timeMap: Map<Int, PeriodTimeSlot>,
+    insight: ScheduleCalculator.ScheduleDayInsight?,
+    onQuickRoomClick: () -> Unit,
+    onCopySummary: () -> Unit,
     onAddGoogleCalendar: () -> Unit,
     onExportSingleIcs: () -> Unit,
     onEdit: () -> Unit,
@@ -1104,6 +1394,42 @@ private fun ScheduleItemCard(
                                 )
                             }
                         }
+                        if (insight?.hasConflict == true) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Trùng tiết",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        } else if ((insight?.sameDayCount ?: 0) >= 2) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "Ca ${insight!!.shiftIndex}/${insight.sameDayCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1122,26 +1448,59 @@ private fun ScheduleItemCard(
                         )
                     }
 
-                    if (schedule.note.isNotBlank()) {
+                    if (insight?.hasConflict == true && !insight.conflictSubject.isNullOrBlank()) {
+                        Text(
+                            text = "Trùng giờ với: ${insight.conflictSubject}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    // 1-tap Room / Note Quick Action (>= 48dp touch target)
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onQuickRoomClick)
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            color = if (schedule.note.isNotBlank()) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = schedule.note,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontStyle = FontStyle.Italic,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = if (schedule.note.isNotBlank()) MaterialTheme.colorScheme.onSecondaryContainer
+                                    else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = schedule.note.ifBlank { "+ Thêm phòng thi" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (schedule.note.isBlank()) FontWeight.Bold else FontWeight.Medium,
+                                    fontStyle = if (schedule.note.isNotBlank()) FontStyle.Italic else FontStyle.Normal,
+                                    color = if (schedule.note.isNotBlank()) MaterialTheme.colorScheme.onSecondaryContainer
+                                    else MaterialTheme.colorScheme.primary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
             }
 
             HorizontalDivider(
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                 color = MaterialTheme.colorScheme.outlineVariant
             )
 
@@ -1172,6 +1531,13 @@ private fun ScheduleItemCard(
                             imageVector = Icons.Outlined.FileDownload,
                             contentDescription = "Xuất file .ics",
                             tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onCopySummary) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = "Sao chép lịch",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

@@ -367,4 +367,67 @@ object ScheduleCalculator {
             .lowercase(Locale.US)
             .trim()
     }
+
+    data class ScheduleDayInsight(
+        val sameDayCount: Int,
+        val shiftIndex: Int,
+        val hasConflict: Boolean,
+        val conflictSubject: String? = null
+    )
+
+    fun computeDayInsights(schedules: List<ScheduleItem>): Map<String, ScheduleDayInsight> {
+        if (schedules.isEmpty()) return emptyMap()
+        val byDay = schedules.groupBy { normalizeDateToLocalMidnight(it.examDateMillis) }
+        val result = HashMap<String, ScheduleDayInsight>(schedules.size)
+        byDay.values.forEach { dayList ->
+            val sorted = dayList.sortedBy { it.startPeriod }
+            val count = sorted.size
+            sorted.forEachIndexed { idx, item ->
+                val overlapped = sorted.firstOrNull { other ->
+                    other.id != item.id &&
+                        item.startPeriod <= other.endPeriod &&
+                        other.startPeriod <= item.endPeriod
+                }
+                result[item.id] = ScheduleDayInsight(
+                    sameDayCount = count,
+                    shiftIndex = idx + 1,
+                    hasConflict = overlapped != null,
+                    conflictSubject = overlapped?.subject
+                )
+            }
+        }
+        return result
+    }
+
+    fun filterSchedulesByQuery(
+        schedules: List<ScheduleItem>,
+        rawQuery: String
+    ): List<ScheduleItem> {
+        val q = normalizeVietnamese(rawQuery)
+        if (q.isEmpty()) return schedules
+        return schedules.filter { item ->
+            normalizeVietnamese(item.subject).contains(q) ||
+                normalizeVietnamese(item.note).contains(q) ||
+                normalizeVietnamese(item.examSession).contains(q) ||
+                formatShortDate(item.examDateMillis).contains(q)
+        }
+    }
+
+    fun formatShareSummary(
+        schedule: ScheduleItem,
+        timeMap: Map<Int, PeriodTimeSlot>
+    ): String {
+        val dateStr = formatShortDate(schedule.examDateMillis)
+        val timeLine = formatScheduleTimeLine(schedule, timeMap)
+        val notePart = schedule.note.trim().takeIf { it.isNotEmpty() }?.let { " | $it" }.orEmpty()
+        return "Coi thi: ${schedule.subject} | $dateStr | $timeLine$notePart"
+    }
+
+    fun extractRoomSuggestions(schedules: List<ScheduleItem>): List<String> {
+        return schedules
+            .map { it.note.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(8)
+    }
 }

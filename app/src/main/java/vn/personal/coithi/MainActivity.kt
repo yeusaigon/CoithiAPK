@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Home
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.outlined.MonetizationOn
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -105,12 +107,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -144,14 +149,38 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: CoithiViewModel by viewModels()
 
+    private fun dispatchIncomingImageShare(incoming: Intent?) {
+        if (incoming == null) return
+        val action = incoming.action
+        if (action == Intent.ACTION_SEND && incoming.type?.startsWith("image/") == true) {
+            val uri = IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
+            if (uri != null) {
+                viewModel.importFromOneUniImages(listOf(uri))
+            }
+        } else if (action == Intent.ACTION_SEND_MULTIPLE && incoming.type?.startsWith("image/") == true) {
+            val uris = IntentCompat.getParcelableArrayListExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
+            if (!uris.isNullOrEmpty()) {
+                viewModel.importFromOneUniImages(uris)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchIncomingImageShare(intent)
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        dispatchIncomingImageShare(intent)
 
         setContent {
             val context = LocalContext.current
+            val clipboardManager = LocalClipboardManager.current
             val state by viewModel.uiState.collectAsState()
             var activeTab by rememberSaveable { mutableStateOf(MainTab.DASHBOARD) }
             var showSplashOverlay by rememberSaveable { mutableStateOf(true) }
@@ -182,6 +211,24 @@ class MainActivity : ComponentActivity() {
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
                 if (uri != null) viewModel.parseExcelImport(uri)
+            }
+
+            val oneUniImageLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenMultipleDocuments()
+            ) { uris ->
+                if (uris.isNotEmpty()) viewModel.importFromOneUniImages(uris)
+            }
+
+            val calendarPermLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    viewModel.syncRoomsFromSystemCalendar()
+                } else {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Cần cấp quyền Đọc Lịch để đối chiếu phòng thi từ Lịch máy.")
+                    }
+                }
             }
 
             val backupExportLauncher = rememberLauncherForActivityResult(
@@ -221,6 +268,22 @@ class MainActivity : ComponentActivity() {
                         "application/octet-stream"
                     )
                 )
+            }
+
+            fun openOneUniImagePicker() {
+                oneUniImageLauncher.launch(arrayOf("image/*"))
+            }
+
+            fun triggerCalendarRoomSync() {
+                val granted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.READ_CALENDAR
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    viewModel.syncRoomsFromSystemCalendar()
+                } else {
+                    calendarPermLauncher.launch(Manifest.permission.READ_CALENDAR)
+                }
             }
 
             fun triggerGoogleSignIn() {
@@ -430,6 +493,22 @@ class MainActivity : ComponentActivity() {
                                                                         }
                                                                     )
                                                                     DropdownMenuItem(
+                                                                        text = { Text("Quét ảnh OneUni") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.DocumentScanner, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            openOneUniImagePicker()
+                                                                        }
+                                                                    )
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Đồng bộ phòng từ Lịch máy") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.Sync, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            triggerCalendarRoomSync()
+                                                                        }
+                                                                    )
+                                                                    DropdownMenuItem(
                                                                         text = { Text("Xuất file Excel (.xlsx)") },
                                                                         leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
                                                                         onClick = {
@@ -580,11 +659,18 @@ class MainActivity : ComponentActivity() {
                                                     onDismissExportIcsDialog = { showExportIcsDialog = false },
                                                     onDismissDeleteUpcomingDialog = { showDeleteUpcomingDialog = false },
                                                     onSelectFilter = viewModel::setScheduleFilter,
+                                                    onSearchQueryChange = viewModel::setSearchQuery,
                                                     onOpenAddSchedule = {
                                                         editingSchedule = null
                                                         formOpen = true
                                                     },
                                                     onOpenImportExcel = ::openExcelPicker,
+                                                    onOpenScanOneUni = ::openOneUniImagePicker,
+                                                    onQuickUpdateRoom = viewModel::updateScheduleNoteQuick,
+                                                    onCopySchedule = { summaryText ->
+                                                        clipboardManager.setText(AnnotatedString(summaryText))
+                                                        viewModel.notifyCopiedShareText()
+                                                    },
                                                     onEditSchedule = {
                                                         editingSchedule = it
                                                         formOpen = true
@@ -593,7 +679,10 @@ class MainActivity : ComponentActivity() {
                                                     onExportIcs = viewModel::shareIcsForSchedules,
                                                     onDeleteUpcomingByMonths = viewModel::deleteUpcomingByMonths,
                                                     onConfirmExcelImport = viewModel::confirmExcelImport,
-                                                    onDismissExcelImport = viewModel::dismissExcelImportPreview
+                                                    onDismissExcelImport = viewModel::dismissExcelImportPreview,
+                                                    onToggleSyncCandidate = viewModel::toggleSyncCandidate,
+                                                    onConfirmSyncCandidates = viewModel::confirmSyncCandidates,
+                                                    onDismissSyncCandidates = viewModel::dismissSyncCandidates
                                                 )
 
                                                 MainTab.STATS_TKB -> StatsAndTkbScreen(

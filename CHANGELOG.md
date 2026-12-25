@@ -1,5 +1,16 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.0 (`versionCode 6` — 2026-12-25)
+- **Bộ tính năng thực chiến cho Giảng viên coi thi:**
+  - **Sửa nhanh phòng thi 1 chạm & Gợi ý phòng:** Chạm trực tiếp vào pill phòng thi (hoặc `+ Thêm phòng thi`) ngay trên từng thẻ lịch để điền/đổi phòng tức thì kèm gợi ý các phòng gần đây.
+  - **Sao chép gửi Zalo 1 chạm:** Thêm nút sao chép trên thẻ lịch xuất nhanh `Coi thi: Môn | Ngày | Tiết | Phòng`.
+  - **Tìm kiếm nhanh không dấu:** Lọc tức thì theo tên môn, phòng thi, buổi hoặc ngày thi.
+  - **Cảnh báo trùng tiết & Tóm tắt ca trong ngày:** Tự động phát hiện 2 ca trùng giờ trong ngày (*Trùng tiết*) hoặc đánh số thứ tự ca (*Ca 1/2*, *Ca 2/2*).
+  - **Tự động lấy phòng thi từ OneUni & Lịch máy:**
+    - Chia sẻ ảnh chụp màn hình *Lịch giảng dạy/ coi thi* từ OneUni sang **Coi Thi** (hoặc chọn trong menu *Quét ảnh OneUni*) dùng Google ML Kit OCR offline để tự động đối chiếu và cập nhật phòng thi (`X11.04`, hình thức thi, nhóm) hoặc thêm ca mới.
+    - Đồng bộ phòng thi từ Lịch điện thoại (`READ_CALENDAR` / `CalendarContract`).
+  - **Nâng cấp hệ thống & Widget:** Dùng `setExactAndAllowWhileIdle` trên Android 12+ khi có quyền báo thức chính xác và hiển thị luôn phòng thi lên Hero + Widget màn hình chính.
+
 ## v1.2.2 (`versionCode 5` — 2026-12-25)
 - **Kiểm tra thông báo nhắc lịch:**
   - Bổ sung nút **"Gửi thông báo thử ngay"** trong *Cài đặt → Nhắc lịch trước giờ thi*, tự kiểm tra quyền thông báo Android 13+, hiển thị sẵn lịch thi kế tiếp (hoặc ca mẫu) và sửa icon thông báo vector đơn sắc chuẩn Android (`ic_notification_coithi.xml`).

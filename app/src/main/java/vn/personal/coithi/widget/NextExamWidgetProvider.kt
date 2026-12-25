@@ -57,8 +57,9 @@ class NextExamWidgetProvider : AppWidgetProvider() {
                 if (next != null) {
                     val dateStr = ScheduleCalculator.formatShortDate(next.examDateMillis)
                     val timeLine = ScheduleCalculator.formatScheduleTimeLine(next, timeMap)
+                    val roomPart = next.note.trim().takeIf { it.isNotEmpty() }?.let { " • $it" }.orEmpty()
                     views.setTextViewText(R.id.widget_subject, next.subject)
-                    views.setTextViewText(R.id.widget_time, "$dateStr • $timeLine")
+                    views.setTextViewText(R.id.widget_time, "$dateStr • $timeLine$roomPart")
                     views.setTextViewText(R.id.widget_countdown, countdown.text)
                 } else {
                     views.setTextViewText(R.id.widget_subject, "Không có lịch coi thi sắp tới")

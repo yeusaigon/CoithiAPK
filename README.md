@@ -4,7 +4,9 @@
 
 > **Tải file cài đặt APK mới nhất:** Xem mục [Releases](https://github.com/yeusaigon/CoithiAPK/releases/latest) để tải file `.apk` đã ký sẵn (`minSdk 26` / Android 8.0+).
 
-## Tính năng chính (`v1.2.2`)
+## Tính năng chính (`v1.3.0`)
+- **Tiện ích thực chiến cho Giảng viên coi thi:** Sửa nhanh phòng thi 1 chạm ngay trên thẻ lịch, tìm kiếm không dấu theo môn/phòng, cảnh báo trùng tiết và đếm ca trong ngày, sao chép nhanh ca thi gửi đồng nghiệp, và hiển thị phòng thi trên Hero + Widget.
+- **Lấy phòng thi tự động từ OneUni & Lịch điện thoại:** Nhận chia sẻ ảnh chụp màn hình OneUni (chạy offline Google ML Kit OCR) và đối chiếu phòng thi từ Lịch hệ thống (`READ_CALENDAR` / `CalendarContract`).
 - **Nhận diện thương hiệu Coi Thi & Material 3:** Dải màu chữ ký 3 sắc **T·H·i** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) dưới `TopAppBar`, thẻ Đếm ngược gradient **Academic Navy → Azure** có chấm nhịp sống động, dải màu phân loại ở cạnh trái từng thẻ lịch thi (*Xanh* thường, *Vàng* ưu tiên, *Đỏ* cuối tuần), và tùy chọn *Màu theo hình nền* trên Android 12+.
 - **Nhắc lịch & Kiểm tra thông báo 1 chạm:** Nhắc lịch tự động (`AlarmManager`) kèm ghi chú phòng thi, sửa icon thông báo vector nền trong suốt (`ic_notification_coithi.xml`), và nút **`Gửi thông báo thử ngay`** trong *Cài đặt*.
 - **Điều hướng thích ứng (Adaptive Navigation):** `NavigationBar` 4 tab (*Lịch thi*, *Thống kê*, *Thu nhập*, *Cài đặt*) trên điện thoại (`< 600dp`), `NavigationRail` trên tablet dọc (`600–839dp`), và `PermanentNavigationDrawer` kèm bố cục Master–Detail 2 cột trên màn hình rộng (`>= 840dp`).

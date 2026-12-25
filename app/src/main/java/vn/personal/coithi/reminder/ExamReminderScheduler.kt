@@ -136,11 +136,16 @@ object ExamReminderScheduler {
         if (!settings.enabled) return
 
         val upcoming = ScheduleCalculator.upcomingSchedules(schedules, nowMillis, timeMap).take(25)
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         for (s in upcoming) {
             val triggerAt = computeTriggerMillis(s, timeMap, settings.minutesBefore)
             if (triggerAt <= nowMillis + 5_000L) continue
             val pi = createPendingIntent(context, s, timeMap, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
         }
     }
 

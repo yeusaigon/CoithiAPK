@@ -148,7 +148,7 @@ class LocalScheduleStore(context: Context) {
     }
 
     fun loadDynamicColorEnabled(): Boolean {
-        return prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
+        return prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
     }
 
     fun saveDynamicColorEnabled(enabled: Boolean) {

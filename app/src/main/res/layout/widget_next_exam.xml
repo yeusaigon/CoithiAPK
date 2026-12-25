@@ -42,7 +42,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Nhấn để mở Sổ Tay Coi Thi"
+            android:text="Nhấn để mở Coi Thi"
             android:textColor="#CBD5E1"
             android:textSize="12sp" />
     </LinearLayout>

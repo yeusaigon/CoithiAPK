@@ -4,8 +4,8 @@
 
 > **Tải file cài đặt APK mới nhất:** Xem mục [Releases](https://github.com/yeusaigon/CoithiAPK/releases/latest) để tải file `.apk` đã ký sẵn (`minSdk 26` / Android 8.0+).
 
-## Tính năng chính (`v1.2.0`)
-- **Material Design 3 Expressive & Material You:** Hỗ trợ bảng màu động theo hình nền trên Android 12+ (bật/tắt trong Cài đặt) cùng bộ màu Academic Navy (`#002147`) / Google Blue (`#1A73E8`), phân tầng bề mặt tonal `surfaceContainer*`, `TopAppBar`, `SingleChoiceSegmentedButtonRow`, `PrimaryTabRow`, và `ExtendedFloatingActionButton` tự thu gọn khi cuộn.
+## Tính năng chính (`v1.2.1`)
+- **Nhận diện thương hiệu Coi Thi & Material 3:** Hệ màu chuẩn đồng bộ trực tiếp từ logo **THi** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) trên nền **Academic Navy (`#002147`)**, tùy chọn bật/tắt *Màu theo hình nền* trên Android 12+, phân tầng bề mặt tonal `surfaceContainer*`, `TopAppBar`, `SingleChoiceSegmentedButtonRow`, `PrimaryTabRow`, và `ExtendedFloatingActionButton` tự thu gọn khi cuộn.
 - **Điều hướng thích ứng (Adaptive Navigation):** `NavigationBar` 4 tab (*Lịch thi*, *Thống kê*, *Thu nhập*, *Cài đặt*) trên điện thoại (`< 600dp`), `NavigationRail` trên tablet dọc (`600–839dp`), và `PermanentNavigationDrawer` kèm bố cục Master–Detail 2 cột trên màn hình rộng (`>= 840dp`).
 - **Đồng bộ Cloud hai chiều với Web cũ:** Đăng nhập Google bằng **Credential Manager** để đồng bộ tức thì `users/{uid}/schedules`, `settings/school`, `settings/income` và hỗ trợ Offline Persistence.
 - **Lịch coi thi & Đếm ngược:** Thẻ đếm ngược 3 mức cảnh báo (`Bình thường`, `<= 2h`, `Đang diễn ra`), lọc *Tất cả / Tuần này / Tháng này*, thêm/sửa theo **Tiết (`1..16`)** hoặc **Buổi ưu tiên (`Sáng/Chiều/Tối`)**, Undo Snackbar khi xóa, xuất Google Calendar & `.ics`, hỗ trợ Predictive Back & Reduce Motion.

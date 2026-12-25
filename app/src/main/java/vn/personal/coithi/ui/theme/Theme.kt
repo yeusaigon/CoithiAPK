@@ -40,9 +40,17 @@ enum class ScreenWidthTier {
     }
 }
 
+/**
+ * Coi Thi Brand Identity tokens derived directly from the tri-color THi logo
+ * (T: Electric Azure #007EF6, H: Warm Crimson #E04038, i: Solar Amber #F8B000)
+ * grounded in Academic Navy (#002147).
+ */
 @Immutable
 data class SemanticTokens(
     val isDark: Boolean,
+    val brandAzure: Color,
+    val brandCrimson: Color,
+    val brandAmber: Color,
     val navyHeroStart: Color,
     val navyHeroEnd: Color,
     val heroAccentText: Color,
@@ -56,94 +64,100 @@ data class SemanticTokens(
 
 private val LightSemantic = SemanticTokens(
     isDark = false,
+    brandAzure = Color(0xFF007EF6),
+    brandCrimson = Color(0xFFE04038),
+    brandAmber = Color(0xFFF8B000),
     navyHeroStart = Color(0xFF002147),
-    navyHeroEnd = Color(0xFF0B3B75),
-    heroAccentText = Color(0xFFFFE699),
+    navyHeroEnd = Color(0xFF08428A),
+    heroAccentText = Color(0xFFFFE082),
     success = Color(0xFF0D652D),
     successContainer = Color(0xFFE6F4EA),
     onSuccessContainer = Color(0xFF073B1A),
-    warning = Color(0xFFB45309),
-    warningContainer = Color(0xFFFEF3C7),
-    onWarningContainer = Color(0xFF451A03)
+    warning = Color(0xFFB86E00),
+    warningContainer = Color(0xFFFFF1CC),
+    onWarningContainer = Color(0xFF3F2400)
 )
 
 private val DarkSemantic = SemanticTokens(
     isDark = true,
-    navyHeroStart = Color(0xFF0B2A59),
-    navyHeroEnd = Color(0xFF14438A),
-    heroAccentText = Color(0xFFFFE699),
+    brandAzure = Color(0xFF60A5FA),
+    brandCrimson = Color(0xFFF87171),
+    brandAmber = Color(0xFFFBBF24),
+    navyHeroStart = Color(0xFF08224A),
+    navyHeroEnd = Color(0xFF103B7E),
+    heroAccentText = Color(0xFFFFE082),
     success = Color(0xFF6DD58C),
     successContainer = Color(0xFF0A381D),
     onSuccessContainer = Color(0xFFC4EED0),
-    warning = Color(0xFFFBBF24),
-    warningContainer = Color(0xFF451A03),
-    onWarningContainer = Color(0xFFFEF3C7)
+    warning = Color(0xFFFFCA57),
+    warningContainer = Color(0xFF5A3900),
+    onWarningContainer = Color(0xFFFFF1CC)
 )
 
 val LocalSemanticTokens = staticCompositionLocalOf { LightSemantic }
 
 private val BrandLightColorScheme = lightColorScheme(
-    primary = Color(0xFF1A73E8),
+    primary = Color(0xFF0B63D6),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD3E3FD),
-    onPrimaryContainer = Color(0xFF041E49),
+    primaryContainer = Color(0xFFD6E4FF),
+    onPrimaryContainer = Color(0xFF001B3E),
     secondary = Color(0xFF002147),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE6F7),
+    secondaryContainer = Color(0xFFDCE4F5),
     onSecondaryContainer = Color(0xFF0B2545),
-    tertiary = Color(0xFFB45309),
+    tertiary = Color(0xFFC27200),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF451A03),
-    background = Color(0xFFF3F6FA),
+    tertiaryContainer = Color(0xFFFFF1CC),
+    onTertiaryContainer = Color(0xFF3F2400),
+    background = Color(0xFFF4F7FB),
     onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFF3F6FA),
+    surface = Color(0xFFF4F7FB),
     onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE5EBF4),
+    surfaceVariant = Color(0xFFE4ECF7),
     onSurfaceVariant = Color(0xFF475569),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8FAFD),
-    surfaceContainer = Color(0xFFEFF3F9),
-    surfaceContainerHigh = Color(0xFFE5EBF4),
-    surfaceContainerHighest = Color(0xFFDCE4F0),
+    surfaceContainerLow = Color(0xFFF8FAFE),
+    surfaceContainer = Color(0xFFEEF3FA),
+    surfaceContainerHigh = Color(0xFFE4ECF7),
+    surfaceContainerHighest = Color(0xFFD9E3F1),
     outline = Color(0xFFCBD5E1),
     outlineVariant = Color(0xFFE2E8F0),
-    error = Color(0xFFB3261E),
+    error = Color(0xFFD32F2F),
     onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B)
+    errorContainer = Color(0xFFFDE8E8),
+    onErrorContainer = Color(0xFF661313)
 )
 
 private val BrandDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFA8C7FA),
-    onPrimary = Color(0xFF062E6F),
-    primaryContainer = Color(0xFF0842A0),
-    onPrimaryContainer = Color(0xFFD3E3FD),
-    secondary = Color(0xFF9ECAFF),
-    onSecondary = Color(0xFF003258),
-    secondaryContainer = Color(0xFF1E3A5F),
-    onSecondaryContainer = Color(0xFFD3E3FD),
-    tertiary = Color(0xFFFBBF24),
-    onTertiary = Color(0xFF451A03),
-    tertiaryContainer = Color(0xFF5C2D09),
-    onTertiaryContainer = Color(0xFFFEF3C7),
+    primary = Color(0xFF8ECAFF),
+    onPrimary = Color(0xFF00315E),
+    primaryContainer = Color(0xFF00488A),
+    onPrimaryContainer = Color(0xFFD6E4FF),
+    secondary = Color(0xFFB4C7E7),
+    onSecondary = Color(0xFF1E2E4A),
+    secondaryContainer = Color(0xFF1C2D4D),
+    onSecondaryContainer = Color(0xFFDCE4F5),
+    tertiary = Color(0xFFFFCA57),
+    onTertiary = Color(0xFF422700),
+    tertiaryContainer = Color(0xFF5A3900),
+    onTertiaryContainer = Color(0xFFFFF1CC),
     background = Color(0xFF0B1120),
     onBackground = Color(0xFFF1F5F9),
     surface = Color(0xFF0B1120),
     onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1B2538),
+    surfaceVariant = Color(0xFF1A253B),
     onSurfaceVariant = Color(0xFF94A3B8),
     surfaceContainerLowest = Color(0xFF0F172A),
-    surfaceContainerLow = Color(0xFF151E2E),
-    surfaceContainer = Color(0xFF1B2538),
-    surfaceContainerHigh = Color(0xFF233047),
-    surfaceContainerHighest = Color(0xFF2C3B56),
+    surfaceContainerLow = Color(0xFF131C2E),
+    surfaceContainer = Color(0xFF1A253B),
+    surfaceContainerHigh = Color(0xFF22304B),
+    surfaceContainerHighest = Color(0xFF2B3C5C),
     outline = Color(0xFF334155),
     outlineVariant = Color(0xFF1E293B),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
+    error = Color(0xFFF5A39F),
+    onError = Color(0xFF680E0E),
     errorContainer = Color(0xFF8C1D18),
-    onErrorContainer = Color(0xFFF9DEDC)
+    onErrorContainer = Color(0xFFFDE8E8)
 )
 
 private val CoithiM3Shapes = Shapes(
@@ -226,7 +240,7 @@ fun isReduceMotionEnabled(context: Context): Boolean {
 @Composable
 fun CoithiTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {

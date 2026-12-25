@@ -343,7 +343,7 @@ fun DashboardScreen(
                 } else {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Text(
-                            text = "Chọn tháng cần xuất vào Google / Apple Calendar:",
+                            text = "Chọn tháng cần xuất sang Lịch:",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -517,96 +517,109 @@ private fun HeroCountdownSection(
 ) {
     if (nextUpcoming != null) {
         val heroColors = when (countdown.urgency) {
-            CountdownUrgency.ONGOING -> listOf(Color(0xFF7F1D1D), Color(0xFF991B1B), Color(0xFFB45309))
-            CountdownUrgency.URGENT -> listOf(Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706))
+            CountdownUrgency.ONGOING -> listOf(Color(0xFF7F1D1D), semantic.brandCrimson, semantic.brandAmber)
+            CountdownUrgency.URGENT -> listOf(Color(0xFF92400E), semantic.warning, semantic.brandAmber)
             CountdownUrgency.NORMAL -> listOf(semantic.navyHeroStart, semantic.navyHeroEnd)
         }
         Surface(
             shape = RoundedCornerShape(24.dp),
             shadowElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
         ) {
-            Column(
-                modifier = Modifier
-                    .background(Brush.linearGradient(heroColors))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = semantic.heroAccentText.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = "LỊCH THI SẮP TỚI",
-                            color = semantic.heroAccentText,
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Text(
-                        text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
-                        color = Color.White.copy(alpha = 0.86f),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-
-                Text(
-                    text = nextUpcoming.subject,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = Color(0xFFDBEAFE),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
-                        color = Color(0xFFDBEAFE),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            Column(modifier = Modifier.background(Brush.linearGradient(heroColors))) {
+                if (countdown.urgency == CountdownUrgency.NORMAL) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .height(4.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAzure))
+                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandCrimson))
+                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAmber))
+                    }
+                }
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = semantic.heroAccentText.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = "LỊCH THI SẮP TỚI",
+                                color = semantic.heroAccentText,
+                                style = MaterialTheme.typography.labelSmall,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                         Text(
-                            text = "ĐẾM NGƯỢC",
+                            text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
+                            color = Color.White.copy(alpha = 0.86f),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    Text(
+                        text = nextUpcoming.subject,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFFDBEAFE),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
                             color = Color(0xFFDBEAFE),
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 1.2.sp
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = countdown.text,
-                            color = semantic.heroAccentText,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            style = TextStyle(fontFeatureSettings = "tnum")
-                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ĐẾM NGƯỢC",
+                                color = Color(0xFFDBEAFE),
+                                style = MaterialTheme.typography.labelSmall,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                text = countdown.text,
+                                color = semantic.heroAccentText,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                        }
                     }
                 }
             }
@@ -637,13 +650,13 @@ private fun HeroCountdownSection(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Hiện chưa có lịch thi sắp tới",
+                    text = "Không có lịch thi sắp tới",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Nghỉ ngơi hoặc thêm lịch thi mới bên dưới.",
+                    text = "Thêm lịch mới để bắt đầu đếm ngược.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -736,7 +749,7 @@ private fun MonthlyStatsSummaryCard(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Tổng lịch đã lưu: $totalCount",
+                    text = "Tổng đã lưu: $totalCount lịch",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -805,13 +818,13 @@ private fun DashboardEmptyState(
                 }
             }
             Text(
-                text = if (!hasTotalSchedules) "Chưa có lịch coi thi nào" else "Không có lịch trong bộ lọc này",
+                text = if (!hasTotalSchedules) "Chưa có lịch coi thi" else "Không có lịch phù hợp",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Thêm lịch thi thủ công hoặc nhập hàng loạt từ bảng điểm Excel (.xlsx).",
+                text = "Thêm lịch thủ công hoặc nhập nhanh từ tệp Excel (.xlsx).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +78,7 @@ import vn.personal.coithi.data.ThemeMode
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.ui.CoithiUiState
 import vn.personal.coithi.ui.theme.LocalSemanticTokens
+import vn.personal.coithi.ui.theme.ScreenWidthTier
 
 private enum class SettingsTab(val label: String) {
     GENERAL("Cài đặt chung"),
@@ -86,6 +88,7 @@ private enum class SettingsTab(val label: String) {
 @Composable
 fun SettingsScreen(
     state: CoithiUiState,
+    widthTier: ScreenWidthTier,
     onGoogleSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
     onReminderToggle: (Boolean) -> Unit,
@@ -114,142 +117,528 @@ fun SettingsScreen(
     var showCleanMonthDialog by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
 
+    val accountCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Tài khoản Google",
+            icon = if (state.authUser != null) Icons.Outlined.CloudQueue else Icons.Outlined.CloudOff,
+            containerColor = if (state.authUser != null) semantic.successContainer else MaterialTheme.colorScheme.primaryContainer,
+            iconTint = if (state.authUser != null) semantic.onSuccessContainer else MaterialTheme.colorScheme.onPrimaryContainer
+        ) {
+            if (!state.isFirebaseConfigured) {
+                Text(
+                    text = "Tính năng đồng bộ tạm chưa khả dụng.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (state.authUser != null) {
+                Text(
+                    text = state.authUser.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = state.authUser.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Đang tự động đồng bộ lịch thi và đơn giá.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = semantic.success,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                OutlinedButton(
+                    onClick = onSignOutClick,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Đăng xuất", color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                Text(
+                    text = "Đăng nhập Google để tự động lưu và đồng bộ dữ liệu.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = onGoogleSignInClick,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Đăng nhập bằng Google", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
+    val themeCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Giao diện",
+            icon = Icons.Outlined.Palette,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+        ) {
+            val modes = ThemeMode.entries
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = state.themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text(mode.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Màu theo hình nền",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Tự phối màu từ hình nền thiết bị",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = state.dynamicColorEnabled,
+                        onCheckedChange = onDynamicColorChange
+                    )
+                }
+            }
+        }
+    }
+
+    val reminderCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Nhắc lịch trước giờ thi",
+            icon = Icons.Outlined.NotificationsActive,
+            containerColor = semantic.warningContainer,
+            iconTint = semantic.onWarningContainer
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Bật thông báo nhắc giờ", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "Nhắc trước giờ coi thi",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.reminderSettings.enabled,
+                    onCheckedChange = onReminderToggle
+                )
+            }
+
+            if (state.reminderSettings.enabled) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(15, 30, 60, 120).forEach { mins ->
+                        val label = if (mins >= 60) "${mins / 60} giờ" else "$mins phút"
+                        FilterChip(
+                            selected = state.reminderSettings.minutesBefore == mins,
+                            onClick = { onReminderMinutesChange(mins) },
+                            label = { Text("Trước $label") }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val backupCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Sao lưu & Phục hồi",
+            icon = Icons.Outlined.Backup,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            iconTint = MaterialTheme.colorScheme.onSecondaryContainer
+        ) {
+            Text(
+                text = "Lưu hoặc khôi phục toàn bộ dữ liệu ra tệp dự phòng (.json).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onBackupJsonClick,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Sao lưu", style = MaterialTheme.typography.labelLarge)
+                }
+                Button(
+                    onClick = onRestoreJsonClick,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Phục hồi", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
+    val helpAndUpdatesCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Trợ giúp & Cập nhật",
+            icon = Icons.Outlined.SystemUpdate,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable(onClick = onOpenFaqClick)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = "Hướng dẫn & Lưu ý",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = "Cách sử dụng và lưu ý đối chiếu phòng thi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Text(
+                text = "Phiên bản ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onCheckUpdatesClick,
+                    enabled = !state.checkingUpdate,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        text = if (state.checkingUpdate) "Đang kiểm tra..." else "Kiểm tra bản mới",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(GitHubUpdateChecker.RELEASES_URL))
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Trang tải bản mới", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
+    val dangerCard: @Composable () -> Unit = {
+        M3SettingsCard(
+            title = "Vùng nguy hiểm",
+            icon = Icons.Outlined.WarningAmber,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            iconTint = MaterialTheme.colorScheme.onErrorContainer
+        ) {
+            Text(
+                text = "Dữ liệu đã xóa không thể hoàn tác nếu chưa sao lưu.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { showCleanMonthDialog = true },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        text = "Dọn theo tháng",
+                        color = semantic.warning,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                Button(
+                    onClick = { showDeleteAllDialog = true },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Xóa sạch", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val tabs = SettingsTab.entries
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                tabs.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = activeTab == tab,
-                        onClick = { activeTab = tab },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 960.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                val tabs = SettingsTab.entries
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    tabs.forEachIndexed { index, tab ->
+                        SegmentedButton(
+                            selected = activeTab == tab,
+                            onClick = { activeTab = tab },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
         }
 
         if (activeTab == SettingsTab.SCHOOL) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize()
             ) {
-                item {
-                    M3SettingsCard(
-                        title = "Khung giờ chuẩn trường học",
-                        icon = Icons.Outlined.Schedule,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        val schools = listOf("iuh" to "ĐH Công nghiệp (IUH)", "custom" to "Cá nhân hóa")
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            schools.forEachIndexed { index, (id, label) ->
-                                SegmentedButton(
-                                    selected = selectedSchool == id,
-                                    onClick = { selectedSchool = id },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = schools.size),
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        if (selectedSchool == "custom") {
-                            Column(
-                                modifier = Modifier.padding(top = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Tùy chỉnh giờ bắt đầu và kết thúc cho 16 tiết học:",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                (1..16).forEach { period ->
-                                    val slot = customMap[period] ?: PeriodTimeSlot("07:00", "07:50")
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        M3SettingsCard(
+                            title = "Khung giờ chuẩn trường học",
+                            icon = Icons.Outlined.Schedule,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            val schools = listOf("iuh" to "ĐH Công nghiệp (IUH)", "custom" to "Cá nhân hóa")
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                schools.forEachIndexed { index, (id, label) ->
+                                    SegmentedButton(
+                                        selected = selectedSchool == id,
+                                        onClick = { selectedSchool = id },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = schools.size),
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         Text(
-                                            text = "Tiết $period",
+                                            text = label,
                                             style = MaterialTheme.typography.labelLarge,
-                                            modifier = Modifier.width(56.dp)
-                                        )
-                                        OutlinedTextField(
-                                            value = slot.start,
-                                            onValueChange = { v ->
-                                                customMap = customMap + (period to slot.copy(start = v))
-                                            },
-                                            label = { Text("Bắt đầu") },
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = slot.end,
-                                            onValueChange = { v ->
-                                                customMap = customMap + (period to slot.copy(end = v))
-                                            },
-                                            label = { Text("Kết thúc") },
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
-                        } else {
-                            Text(
-                                text = "Sử dụng bộ khung giờ 16 tiết tiêu chuẩn của Đại học Công nghiệp TP.HCM (IUH).",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 12.dp)
-                            )
-                        }
 
-                        Button(
-                            onClick = {
-                                onSaveSchoolSettings(
-                                    SchoolSettings(
-                                        school = selectedSchool,
-                                        customMap = if (selectedSchool == "custom") customMap else emptyMap()
+                            if (selectedSchool == "custom") {
+                                Column(
+                                    modifier = Modifier.padding(top = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Tùy chỉnh giờ bắt đầu và kết thúc cho 16 tiết học:",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    (1..16).forEach { period ->
+                                        val slot = customMap[period] ?: PeriodTimeSlot("07:00", "07:50")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Tiết $period",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.width(56.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = slot.start,
+                                                onValueChange = { v ->
+                                                    customMap = customMap + (period to slot.copy(start = v))
+                                                },
+                                                label = { Text("Bắt đầu") },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            OutlinedTextField(
+                                                value = slot.end,
+                                                onValueChange = { v ->
+                                                    customMap = customMap + (period to slot.copy(end = v))
+                                                },
+                                                label = { Text("Kết thúc") },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "Áp dụng khung giờ 16 tiết chuẩn IUH.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 12.dp)
                                 )
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 14.dp)
-                                .defaultMinSize(minHeight = 48.dp)
-                        ) {
-                            Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Lưu khung giờ", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            Button(
+                                onClick = {
+                                    onSaveSchoolSettings(
+                                        SchoolSettings(
+                                            school = selectedSchool,
+                                            customMap = if (selectedSchool == "custom") customMap else emptyMap()
+                                        )
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 14.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Lưu khung giờ", style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
+                }
+            }
+        } else if (widthTier == ScreenWidthTier.EXPANDED) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    accountCard()
+                    reminderCard()
+                    backupCard()
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    themeCard()
+                    helpAndUpdatesCard()
+                    dangerCard()
                 }
             }
         } else {
@@ -258,363 +647,12 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Cloud Account
-                item {
-                    M3SettingsCard(
-                        title = "Tài khoản & Đồng bộ Cloud",
-                        icon = if (state.authUser != null) Icons.Outlined.CloudQueue else Icons.Outlined.CloudOff,
-                        containerColor = if (state.authUser != null) semantic.successContainer else MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = if (state.authUser != null) semantic.onSuccessContainer else MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        if (!state.isFirebaseConfigured) {
-                            Text(
-                                text = "Chế độ Local Offline: Chưa tìm thấy google-services.json trong dự án.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else if (state.authUser != null) {
-                            Text(
-                                text = state.authUser.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = state.authUser.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Đồng bộ thời gian thực với Firebase Cloud & Web App.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = semantic.success,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                            OutlinedButton(
-                                onClick = onSignOutClick,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("Đăng xuất", color = MaterialTheme.colorScheme.error)
-                            }
-                        } else {
-                            Text(
-                                text = "Đăng nhập Google để đồng bộ trực tiếp lịch thi và đơn giá với coithiNextJS.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = onGoogleSignInClick,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("Đăng nhập bằng Google", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-
-                // 2. Theme + Material You
-                item {
-                    M3SettingsCard(
-                        title = "Giao diện & Material You",
-                        icon = Icons.Outlined.Palette,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        val modes = ThemeMode.entries
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            modes.forEachIndexed { index, mode ->
-                                SegmentedButton(
-                                    selected = state.themeMode == mode,
-                                    onClick = { onThemeModeChange(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) {
-                                    Text(mode.label, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Màu động (Material You)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        "Tự lấy bảng màu theo hình nền thiết bị (Android 12+)."
-                                    } else {
-                                        "Dùng bảng màu Academic Navy mặc định trên Android < 12."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = state.dynamicColorEnabled,
-                                onCheckedChange = onDynamicColorChange,
-                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                            )
-                        }
-                    }
-                }
-
-                // 3. Reminder
-                item {
-                    M3SettingsCard(
-                        title = "Nhắc lịch trước giờ thi",
-                        icon = Icons.Outlined.NotificationsActive,
-                        containerColor = semantic.warningContainer,
-                        iconTint = semantic.onWarningContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Bật thông báo nhắc trước giờ thi", style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = "Tự động đặt lịch nhắc trong máy theo giờ thi.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = state.reminderSettings.enabled,
-                                onCheckedChange = onReminderToggle
-                            )
-                        }
-
-                        if (state.reminderSettings.enabled) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(15, 30, 60, 120).forEach { mins ->
-                                    val label = if (mins >= 60) "${mins / 60} giờ" else "$mins phút"
-                                    FilterChip(
-                                        selected = state.reminderSettings.minutesBefore == mins,
-                                        onClick = { onReminderMinutesChange(mins) },
-                                        label = { Text("Trước $label") }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Backup & Restore JSON
-                item {
-                    M3SettingsCard(
-                        title = "Sao lưu & Phục hồi (.json)",
-                        icon = Icons.Outlined.Backup,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer
-                    ) {
-                        Text(
-                            text = "Xuất hoặc khôi phục tệp JSON tương thích 100% với phiên bản Web coithiNextJS.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = onBackupJsonClick,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Sao lưu", style = MaterialTheme.typography.labelLarge)
-                            }
-                            Button(
-                                onClick = onRestoreJsonClick,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Phục hồi", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-
-                // 5. FAQ & Updates
-                item {
-                    M3SettingsCard(
-                        title = "Trợ giúp & Cập nhật ứng dụng",
-                        icon = Icons.Outlined.SystemUpdate,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable(onClick = onOpenFaqClick)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "Hướng dẫn & Lưu ý OneUni",
-                                            style = MaterialTheme.typography.titleSmall
-                                        )
-                                        Text(
-                                            text = "Xem lại cách dùng & lưu ý phòng thi chính thức",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Icon(
-                                    imageVector = Icons.Outlined.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        Text(
-                            text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Button(
-                                onClick = onCheckUpdatesClick,
-                                enabled = !state.checkingUpdate,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text(
-                                    text = if (state.checkingUpdate) "Đang kiểm tra..." else "Kiểm tra bản mới",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(GitHubUpdateChecker.RELEASES_URL))
-                                        )
-                                    }
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(0.85f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("GitHub Releases", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-
-                // 6. Danger Zone
-                item {
-                    M3SettingsCard(
-                        title = "Vùng nguy hiểm",
-                        icon = Icons.Outlined.WarningAmber,
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        iconTint = MaterialTheme.colorScheme.onErrorContainer
-                    ) {
-                        Text(
-                            text = "Dữ liệu đã xóa sẽ không thể khôi phục nếu chưa sao lưu JSON.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { showCleanMonthDialog = true },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text(
-                                    text = "Dọn theo tháng",
-                                    color = semantic.warning,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                            Button(
-                                onClick = { showDeleteAllDialog = true },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Icon(Icons.Outlined.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Xóa sạch", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
+                item { accountCard() }
+                item { themeCard() }
+                item { reminderCard() }
+                item { backupCard() }
+                item { helpAndUpdatesCard() }
+                item { dangerCard() }
             }
         }
     }

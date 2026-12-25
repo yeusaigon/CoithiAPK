@@ -1,5 +1,12 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.2.1 (`versionCode 4` — 2026-12-25)
+- **Nhận diện thương hiệu Coi Thi & Tối ưu đa màn hình:**
+  - Nghiên cứu và đồng bộ bảng màu thương hiệu trực tiếp từ logo **THi** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) kết hợp nền **Academic Navy (`#002147`)**, đặt làm giao diện mặc định (tùy chọn *Màu theo hình nền* vẫn bật được trong *Cài đặt*).
+  - Cắt gọn khoảng trắng thừa của logo gốc thành `coithi_mark.png`, phóng to cân đối ở thanh tiêu đề trang chính (`56×38 dp`), Splash Screen, Đăng nhập, Drawer và Navigation Rail.
+  - Tối ưu bố cục đa màn hình Google Android cho mọi tab (*Lịch thi*, *Thống kê & 6 tháng*, *Thu nhập*, *Cài đặt 2 cột trên Tablet/Máy gập*, `sheetMaxWidth = 560dp` + `imePadding()` cho Bottom Sheet, co giãn an toàn với cỡ chữ lớn).
+  - Loại bỏ toàn bộ nhãn mô tả kỹ thuật/dài dòng khỏi giao diện người dùng cuối.
+
 ## v1.2.0 (`versionCode 3` — 2026-12-25)
 - **Tái thiết kế theo chuẩn Google Material Design 3 Expressive:**
   - Đặt lại tên ứng dụng ngắn gọn thành **Coi Thi**.

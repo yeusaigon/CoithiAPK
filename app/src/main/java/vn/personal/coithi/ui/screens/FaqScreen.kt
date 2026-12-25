@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -47,50 +49,53 @@ import androidx.compose.ui.window.DialogProperties
 import vn.personal.coithi.R
 import vn.personal.coithi.ui.theme.LocalSemanticTokens
 
-/**
- * Full-width M3 modal sheet/dialog for Help & OneUni Disclaimer, triggered from
- * TopAppBar `?` icon or Settings FAQ entry without occupying a main navigation tab.
- */
 @Composable
 fun FaqDialog(onDismiss: () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 28.dp)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Hướng dẫn & Lưu ý",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Đóng hướng dẫn",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxSize()
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Hướng dẫn & Lưu ý",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Đóng hướng dẫn",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    FaqContent(
+                        modifier = Modifier.weight(1f),
+                        onClose = onDismiss
+                    )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FaqContent(
-                    modifier = Modifier.weight(1f),
-                    onClose = onDismiss
-                )
             }
         }
     }
@@ -119,14 +124,15 @@ fun FaqContent(
                     shape = RoundedCornerShape(20.dp),
                     color = Color.White,
                     shadowElevation = 3.dp,
-                    modifier = Modifier.size(72.dp)
+                    modifier = Modifier.size(width = 104.dp, height = 68.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.coithi_logo),
+                        painter = painterResource(id = R.drawable.coithi_mark),
                         contentDescription = "Coi Thi",
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -137,7 +143,7 @@ fun FaqContent(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Mọi thông tin bạn cần để quản lý lịch coi thi và thu nhập hiệu quả.",
+                    text = "Hướng dẫn nhanh các tính năng chính.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -181,10 +187,10 @@ fun FaqContent(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    FaqBullet("Quản lý lịch thi: ", "Thêm, sửa, xóa lịch coi thi nhanh chóng. Dữ liệu đồng bộ qua tài khoản Google.")
-                    FaqBullet("Nhập & Xuất dữ liệu: ", "Hỗ trợ nhập lịch hàng loạt từ Excel (.xlsx) và xuất báo cáo PDF A4.")
-                    FaqBullet("Thống kê thu nhập: ", "Tự động tính toán số tiết, đơn giá ngoại lệ và thù lao coi thi.")
-                    FaqBullet("Tra cứu TKB: ", "Xem nhanh thời gian tiết học và sơ đồ giờ thi chuẩn của nhà trường.")
+                    FaqBullet("Quản lý lịch thi: ", "Thêm, sửa, xóa lịch coi thi và đếm ngược đến giờ thi.")
+                    FaqBullet("Nhập & Xuất dữ liệu: ", "Nhập lịch hàng loạt từ Excel (.xlsx) và xuất báo cáo PDF A4.")
+                    FaqBullet("Thống kê thu nhập: ", "Tự động tính số tiết, đơn giá theo môn và thù lao thực nhận.")
+                    FaqBullet("Tra cứu TKB: ", "Xem nhanh giờ tiết học và khung giờ thi 60/90 phút.")
                 }
             }
         }
@@ -228,7 +234,7 @@ fun FaqContent(
                     FaqStep(
                         num = "01",
                         title = "Đăng nhập tài khoản Google",
-                        desc = "Hệ thống tự động đồng bộ lịch thi và đơn giá của bạn trên Cloud với bản Web cũ."
+                        desc = "Đồng bộ an toàn lịch thi và đơn giá của bạn qua tài khoản Google."
                     )
                     FaqStep(
                         num = "02",
@@ -238,7 +244,7 @@ fun FaqContent(
                     FaqStep(
                         num = "03",
                         title = "Cài đặt đơn giá thù lao",
-                        desc = "Mở tab Thu nhập → Đơn giá để thiết lập thù lao mặc định, ngoại lệ theo môn và % thuế tạm thu."
+                        desc = "Mở mục Thu nhập → Đơn giá để thiết lập thù lao mặc định, ngoại lệ theo môn và % thuế tạm thu."
                     )
                 }
             }
@@ -305,7 +311,7 @@ fun FaqContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Chúc quý thầy cô có một kỳ coi thi hiệu quả và thuận lợi!",
+                    text = "Chúc quý thầy cô có một kỳ coi thi thuận lợi!",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

@@ -1,12 +1,14 @@
-# Coi Thi — Material Design 3 Expressive Specification (`v1.2.0`)
+# Coi Thi — Material Design 3 Brand Specification (`v1.2.1`)
 
 ## 1. Brand & Visual Identity
 - **App Name:** `Coi Thi` (concise launcher, splash, and TopBar identity).
-- **Color Strategy:** Supports **Material You Dynamic Color** on Android 12+ (`dynamicLightColorScheme` / `dynamicDarkColorScheme`, user-toggleable in Settings) paired with the static brand fallback **Academic Navy & Google Blue**:
-  - Primary: `#1A73E8` (Light) / `#A8C7FA` (Dark)
-  - Secondary / Academic Navy: `#002147` (Light) / `#9ECAFF` (Dark)
-  - Tertiary / Amber Gold: `#B45309` (Light) / `#FBBF24` (Dark)
-  - Tonal Surfaces: Full M3 `surfaceContainerLowest` → `surfaceContainerHighest` hierarchy eliminating heavy nested `1dp` borders.
+- **Logo Mark:** Tight-cropped `coithi_mark.png` (`503×304`), displayed prominently in the `TopAppBar` (`56×38 dp`), Splash (`136×88 dp`), Login (`118×76 dp`), Navigation Rail (`52×36 dp`), and Drawer (`58×40 dp`).
+- **Color Strategy:** Tri-color brand identity extracted directly from the **THi** logo (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) grounded in **Academic Navy (`#002147`)**:
+  - Primary: `#0B63D6` (Light) / `#8ECAFF` (Dark)
+  - Secondary / Academic Navy: `#002147` (Light) / `#B4C7E7` (Dark)
+  - Tertiary / Solar Amber: `#C27200` (Light) / `#FFCA57` (Dark)
+  - Default theme uses the Coi Thi Brand Palette out of the box; optional **Wallpaper Dynamic Color** is toggleable in Settings on Android 12+.
+  - Tonal Surfaces: Full M3 `surfaceContainerLowest` → `surfaceContainerHighest` hierarchy eliminating heavy nested borders.
 
 ## 2. Adaptive Navigation (`ScreenWidthTier`)
 - **Compact (`< 600dp`):** Bottom `NavigationBar` with 4 primary destinations (`Lịch thi`, `Thống kê`, `Thu nhập`, `Cài đặt`), paired with `TopAppBar` quick actions (`?` Hướng dẫn & OneUni, `⋮` Excel/ICS tools).

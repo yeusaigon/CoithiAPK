@@ -61,7 +61,7 @@ data class CoithiUiState(
     val incomeSettings: IncomeSettings = IncomeSettings(),
     val reminderSettings: ReminderSettings = ReminderSettings(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColorEnabled: Boolean = true,
+    val dynamicColorEnabled: Boolean = false,
     val scheduleFilter: ScheduleFilter = ScheduleFilter.ALL,
     val incomeSelectedMonth: String = "all",
     val incomeShowDates: Boolean = true,

@@ -103,6 +103,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -301,47 +302,39 @@ class MainActivity : ComponentActivity() {
                                             title = {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                                 ) {
                                                     if (activeTab == MainTab.DASHBOARD) {
                                                         Surface(
-                                                            shape = RoundedCornerShape(10.dp),
+                                                            shape = RoundedCornerShape(12.dp),
                                                             color = Color.White,
-                                                            shadowElevation = 1.dp,
-                                                            modifier = Modifier.size(32.dp)
+                                                            shadowElevation = 2.dp,
+                                                            modifier = Modifier.size(width = 56.dp, height = 38.dp)
                                                         ) {
                                                             Image(
-                                                                painter = painterResource(id = R.drawable.coithi_logo),
+                                                                painter = painterResource(id = R.drawable.coithi_mark),
                                                                 contentDescription = null,
+                                                                contentScale = ContentScale.Fit,
                                                                 modifier = Modifier
                                                                     .fillMaxSize()
-                                                                    .padding(3.dp)
+                                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                                                             )
                                                         }
                                                     }
-                                                    Column {
-                                                        Text(
-                                                            text = activeTab.title,
-                                                            style = MaterialTheme.typography.titleLarge,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        if (activeTab == MainTab.DASHBOARD) {
-                                                            Text(
-                                                                text = "Sổ tay lịch coi thi",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
+                                                    Text(
+                                                        text = activeTab.title,
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             },
                                             actions = {
                                                 val synced = state.isFirebaseConfigured && state.authUser != null
                                                 val syncLabel = when {
-                                                    !state.isFirebaseConfigured -> "Offline"
-                                                    state.authUser == null -> "Chưa đồng bộ"
-                                                    state.isSyncing -> "Đang đồng bộ"
+                                                    !state.isFirebaseConfigured -> "Trên máy"
+                                                    state.authUser == null -> "Đăng nhập"
+                                                    state.isSyncing -> "Đang tải"
                                                     else -> "Cloud"
                                                 }
                                                 Box(
@@ -577,6 +570,7 @@ class MainActivity : ComponentActivity() {
 
                                                 MainTab.STATS_TKB -> StatsAndTkbScreen(
                                                     state = state,
+                                                    widthTier = widthTier,
                                                     onDeleteSchedule = viewModel::deleteSchedule
                                                 )
 
@@ -594,6 +588,7 @@ class MainActivity : ComponentActivity() {
 
                                                 MainTab.SETTINGS -> SettingsScreen(
                                                     state = state,
+                                                    widthTier = widthTier,
                                                     onGoogleSignInClick = ::triggerGoogleSignIn,
                                                     onSignOutClick = { viewModel.signOut() },
                                                     onReminderToggle = { enabled ->
@@ -649,8 +644,8 @@ class MainActivity : ComponentActivity() {
                                         drawerContent = {
                                             CoithiExpandedDrawerSheet(
                                                 activeTab = activeTab,
-                                                userName = state.authUser?.displayName ?: "Giảng viên (Offline)",
-                                                userEmail = state.authUser?.email ?: if (state.isFirebaseConfigured) "Chưa đăng nhập Cloud" else "Chế độ cục bộ",
+                                                userName = state.authUser?.displayName ?: "Chế độ cục bộ",
+                                                userEmail = state.authUser?.email ?: if (state.isFirebaseConfigured) "Chưa đăng nhập" else "Lưu trữ trên máy",
                                                 isSignedIn = state.authUser != null,
                                                 onSelectTab = { activeTab = it },
                                                 onSignInOrOut = {
@@ -667,21 +662,25 @@ class MainActivity : ComponentActivity() {
                                     Row(modifier = Modifier.fillMaxSize()) {
                                         NavigationRail(
                                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            modifier = Modifier
+                                                .statusBarsPadding()
+                                                .navigationBarsPadding(),
                                             header = {
                                                 Surface(
-                                                    shape = RoundedCornerShape(12.dp),
+                                                    shape = RoundedCornerShape(14.dp),
                                                     color = Color.White,
                                                     shadowElevation = 2.dp,
                                                     modifier = Modifier
                                                         .padding(top = 8.dp, bottom = 12.dp)
-                                                        .size(40.dp)
+                                                        .size(width = 52.dp, height = 36.dp)
                                                 ) {
                                                     Image(
-                                                        painter = painterResource(id = R.drawable.coithi_logo),
+                                                        painter = painterResource(id = R.drawable.coithi_mark),
                                                         contentDescription = "Coi Thi",
+                                                        contentScale = ContentScale.Fit,
                                                         modifier = Modifier
                                                             .fillMaxSize()
-                                                            .padding(4.dp)
+                                                            .padding(horizontal = 6.dp, vertical = 4.dp)
                                                     )
                                                 }
                                             }
@@ -812,17 +811,18 @@ private fun CoithiExpandedDrawerSheet(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = Color.White,
                         shadowElevation = 2.dp,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(width = 58.dp, height = 40.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.coithi_logo),
+                            painter = painterResource(id = R.drawable.coithi_mark),
                             contentDescription = "Coi Thi",
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(4.dp)
+                                .padding(horizontal = 6.dp, vertical = 5.dp)
                         )
                     }
                     Column {
@@ -832,7 +832,7 @@ private fun CoithiExpandedDrawerSheet(
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Material 3 Expressive",
+                            text = "Trợ lý lịch coi thi",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

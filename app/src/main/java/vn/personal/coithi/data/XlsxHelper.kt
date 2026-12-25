@@ -182,7 +182,7 @@ object XlsxHelper {
         val idxDate = normalizedHeaders.indexOfFirst { it.contains("ngay") }
         val idxStart = normalizedHeaders.indexOfFirst { it.contains("tu") || it.contains("bat dau") }
         val idxEnd = normalizedHeaders.indexOfFirst { it.contains("den") || it.contains("ket thuc") }
-        val idxNote = normalizedHeaders.indexOfFirst { it.contains("ghi chu") }
+        val idxNote = normalizedHeaders.indexOfFirst { it.contains("ghi chu") || it.contains("phong") }
 
         if (idxSub < 0 || idxDate < 0 || idxStart < 0 || idxEnd < 0) {
             throw IllegalArgumentException("Thiếu cột bắt buộc (Môn, Ngày, Từ tiết, Đến tiết).")
@@ -235,6 +235,17 @@ object XlsxHelper {
                 )
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis
+        }
+        Regex("""(\d{4})[/-](\d{1,2})[/-](\d{1,2})""").find(raw.trim())?.let { iso ->
+            val y = iso.groupValues[1].toIntOrNull() ?: return null
+            val m = iso.groupValues[2].toIntOrNull() ?: return null
+            val d = iso.groupValues[3].toIntOrNull() ?: return null
+            if (m in 1..12 && d in 1..31) {
+                return Calendar.getInstance().apply {
+                    set(y, m - 1, d, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+            }
         }
         val match = Regex("""(\d{1,2})[/-](\d{1,2})[/-](\d{4})""").find(raw) ?: return null
         val d = match.groupValues[1].toIntOrNull() ?: return null

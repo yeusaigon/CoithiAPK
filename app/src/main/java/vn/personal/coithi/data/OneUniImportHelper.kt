@@ -17,6 +17,18 @@ data class OneUniParsedExam(
     val detailNote: String
 )
 
+data class OneUniParseReport(
+    val exams: List<OneUniParsedExam>,
+    val missingDateHeaderCount: Int = 0,
+    val skippedTeachingOnlyCount: Int = 0
+)
+
+data class OneUniScanResult(
+    val candidates: List<OneUniSyncCandidate>,
+    val missingDateHeaderCount: Int = 0,
+    val skippedTeachingOnlyCount: Int = 0
+)
+
 data class OneUniSyncCandidate(
     val key: String,
     val targetScheduleId: String?,
@@ -35,6 +47,7 @@ data class OneUniSyncCandidate(
 object OneUniImportHelper {
 
     private val yearHintRegex = Regex("""\b\d{1,2}/\d{1,2}/(20\d{2})\b""")
+    private val crossYearWeekRegex = Regex("""\b\d{1,2}/12\s*[-–~]\s*\d{1,2}/0?1/(20\d{2})\b""")
     private val dayHeaderRegex = Regex(
         """(?:th\s*[2-7]|thu\s*[2-7]|cn|chu\s*nhat)?\s*,?\s*(\d{1,2})/(\d{1,2})(?:/(20\d{2}))?"""
     )
@@ -51,24 +64,32 @@ object OneUniImportHelper {
         uris: List<Uri>,
         existingSchedules: List<ScheduleItem>,
         nowMillis: Long = System.currentTimeMillis()
-    ): Result<List<OneUniSyncCandidate>> = runCatching {
+    ): Result<OneUniScanResult> = runCatching {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val allParsed = mutableListOf<OneUniParsedExam>()
+            var missingDateCount = 0
+            var teachingOnlyCount = 0
             val defaultYear = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.YEAR)
             for (uri in uris) {
                 val image = InputImage.fromFilePath(context, uri)
                 val result = recognizer.process(image).await()
-                val parsed = parseOneUniOcrText(result.text, defaultYear = defaultYear)
-                allParsed += parsed
+                val report = parseOneUniOcrTextDetailed(result.text, defaultYear = defaultYear)
+                allParsed += report.exams
+                missingDateCount += report.missingDateHeaderCount
+                teachingOnlyCount += report.skippedTeachingOnlyCount
             }
             val deduplicated = allParsed.distinctBy {
                 "${it.examDateMillis}|${it.startPeriod}|${it.endPeriod}|${ScheduleCalculator.normalizeVietnamese(it.subject)}|${it.room}"
             }
-            matchParsedExamsWithSchedules(
-                parsedExams = deduplicated,
-                existing = existingSchedules,
-                sourceLabel = "Ảnh OneUni"
+            OneUniScanResult(
+                candidates = matchParsedExamsWithSchedules(
+                    parsedExams = deduplicated,
+                    existing = existingSchedules,
+                    sourceLabel = "Ảnh OneUni"
+                ),
+                missingDateHeaderCount = missingDateCount,
+                skippedTeachingOnlyCount = teachingOnlyCount
             )
         } finally {
             recognizer.close()
@@ -78,20 +99,30 @@ object OneUniImportHelper {
     internal fun parseOneUniOcrText(
         rawText: String,
         defaultYear: Int = Calendar.getInstance().get(Calendar.YEAR)
-    ): List<OneUniParsedExam> {
-        if (rawText.isBlank()) return emptyList()
+    ): List<OneUniParsedExam> = parseOneUniOcrTextDetailed(rawText, defaultYear).exams
+
+    internal fun parseOneUniOcrTextDetailed(
+        rawText: String,
+        defaultYear: Int = Calendar.getInstance().get(Calendar.YEAR)
+    ): OneUniParseReport {
+        if (rawText.isBlank()) return OneUniParseReport(emptyList())
 
         val lines = rawText
             .lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        val detectedYear = lines.firstNotNullOfOrNull { line ->
+        val crossYearTarget = lines.firstNotNullOfOrNull { line ->
+            crossYearWeekRegex.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }
+        val detectedYear = crossYearTarget ?: lines.firstNotNullOfOrNull { line ->
             yearHintRegex.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()
         } ?: defaultYear
 
         var currentDateMillis: Long? = null
         val results = mutableListOf<OneUniParsedExam>()
+        var missingDateHeaderCount = 0
+        var skippedTeachingOnlyCount = 0
 
         var inCard = false
         var isTeachingOnly = false
@@ -109,24 +140,30 @@ object OneUniImportHelper {
             val dateMs = currentDateMillis
             val subject = subjectLines.joinToString(" ").replace(Regex("""\s+"""), " ").trim()
             val looksLikeExam = !isTeachingOnly || duration.isNotEmpty() || examForm.isNotEmpty()
-            if (looksLikeExam && sP != null && eP != null && dateMs != null && subject.isNotEmpty()) {
-                val noteParts = buildList {
-                    if (room.isNotEmpty()) add("Phòng $room")
-                    val extra = buildList {
-                        if (examForm.isNotEmpty()) add(examForm)
-                        if (duration.isNotEmpty()) add("${duration}p")
-                        if (groupNum.isNotEmpty()) add("Nhóm $groupNum")
-                    }.joinToString(", ")
-                    if (extra.isNotEmpty()) add(extra)
+            if (!looksLikeExam && sP != null && subject.isNotEmpty()) {
+                skippedTeachingOnlyCount++
+            } else if (looksLikeExam && sP != null && eP != null && subject.isNotEmpty()) {
+                if (dateMs == null) {
+                    missingDateHeaderCount++
+                } else {
+                    val noteParts = buildList {
+                        if (room.isNotEmpty()) add("Phòng $room")
+                        val extra = buildList {
+                            if (examForm.isNotEmpty()) add(examForm)
+                            if (duration.isNotEmpty()) add("${duration}p")
+                            if (groupNum.isNotEmpty()) add("Nhóm $groupNum")
+                        }.joinToString(", ")
+                        if (extra.isNotEmpty()) add(extra)
+                    }
+                    results += OneUniParsedExam(
+                        subject = subject,
+                        examDateMillis = dateMs,
+                        startPeriod = sP.coerceIn(1, 16),
+                        endPeriod = eP.coerceIn(1, 16),
+                        room = room,
+                        detailNote = noteParts.joinToString(" • ")
+                    )
                 }
-                results += OneUniParsedExam(
-                    subject = subject,
-                    examDateMillis = dateMs,
-                    startPeriod = sP.coerceIn(1, 16),
-                    endPeriod = eP.coerceIn(1, 16),
-                    room = room,
-                    detailNote = noteParts.joinToString(" • ")
-                )
             }
             inCard = false
             isTeachingOnly = false
@@ -142,13 +179,17 @@ object OneUniImportHelper {
         for (rawLine in lines) {
             val norm = ScheduleCalculator.normalizeVietnamese(rawLine)
 
-            // Header date like "Th 7, 19/12" (avoid matching range like "14/12 - 20/12/2026")
             if (!rawLine.contains(" - ") && norm.contains("/")) {
                 val headerMatch = dayHeaderRegex.matchEntire(norm)
                 if (headerMatch != null) {
                     val d = headerMatch.groupValues[1].toIntOrNull()
                     val m = headerMatch.groupValues[2].toIntOrNull()
-                    val y = headerMatch.groupValues[3].toIntOrNull() ?: detectedYear
+                    val explicitYear = headerMatch.groupValues[3].toIntOrNull()
+                    val y = when {
+                        explicitYear != null -> explicitYear
+                        crossYearTarget != null && m == 12 -> crossYearTarget - 1
+                        else -> detectedYear
+                    }
                     if (d != null && m != null && d in 1..31 && m in 1..12) {
                         flushCard()
                         currentDateMillis = Calendar.getInstance().apply {
@@ -176,7 +217,6 @@ object OneUniImportHelper {
                 continue
             }
 
-            // Skip top navigation / summary metadata
             if (norm.startsWith("tuan ") ||
                 norm.endsWith("ca hoc") ||
                 norm == "ngay" ||
@@ -192,7 +232,6 @@ object OneUniImportHelper {
                 val e = pMatch.groupValues[2].toIntOrNull()
                 if (s != null && e != null) {
                     if (startPeriod != null) {
-                        // OCR sometimes emits next card's TIẾT if card badge was missed
                         flushCard()
                         inCard = true
                     }
@@ -205,7 +244,7 @@ object OneUniImportHelper {
                 }
             }
 
-            if (!inCard && currentDateMillis == null) continue
+            if (!inCard) continue
 
             if (norm.startsWith("thoi gian thi")) {
                 duration = rawLine.substringAfter(":").trim().filter(Char::isDigit)
@@ -231,14 +270,17 @@ object OneUniImportHelper {
             }
 
             if (inCard && startPeriod == null && duration.isEmpty() && examForm.isEmpty()) {
-                // Likely subject title line (ignore isolated UI symbols/numbers)
                 if (rawLine.any { it.isLetter() } && rawLine.length >= 3) {
                     subjectLines += rawLine
                 }
             }
         }
         flushCard()
-        return results
+        return OneUniParseReport(
+            exams = results,
+            missingDateHeaderCount = missingDateHeaderCount,
+            skippedTeachingOnlyCount = skippedTeachingOnlyCount
+        )
     }
 
     internal fun extractRoomCandidate(rawLine: String): String? {

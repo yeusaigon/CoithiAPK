@@ -63,6 +63,17 @@ object ExamReminderScheduler {
         return true
     }
 
+    fun areNotificationsReady(context: Context): Boolean {
+        return hasNotificationPermission(context) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return alarmManager.canScheduleExactAlarms()
+    }
+
     fun sendTestNotification(
         context: Context,
         nextSchedule: ScheduleItem?,

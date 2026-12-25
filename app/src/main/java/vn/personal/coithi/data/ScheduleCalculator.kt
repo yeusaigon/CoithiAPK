@@ -297,6 +297,7 @@ object ScheduleCalculator {
         var grossIncome = 0L
 
         data class Acc(
+            val subjectName: String,
             var quantity: Int = 0,
             var total: Long = 0L,
             val rate: Long,
@@ -320,8 +321,9 @@ object ScheduleCalculator {
             grossIncome += amount
             val dateStr = formatShortDate(s.examDateMillis)
 
-            val acc = map.getOrPut(s.subject) {
-                Acc(rate = rate, isSpecific = isSpecific, isSession = isSession)
+            val key = "${s.subject}|$isSession"
+            val acc = map.getOrPut(key) {
+                Acc(subjectName = s.subject, rate = rate, isSpecific = isSpecific, isSession = isSession)
             }
             acc.quantity += qty
             acc.total += amount
@@ -331,9 +333,9 @@ object ScheduleCalculator {
         val taxAmount = (grossIncome * (settings.taxRate / 100.0)).roundToLong()
         val netIncome = grossIncome - taxAmount
 
-        val breakdown = map.map { (subject, acc) ->
+        val breakdown = map.values.map { acc ->
             IncomeBreakdownItem(
-                subject = subject,
+                subject = acc.subjectName,
                 quantity = acc.quantity,
                 unitLabel = if (acc.isSession) "Buổi" else "Tiết",
                 isSession = acc.isSession,

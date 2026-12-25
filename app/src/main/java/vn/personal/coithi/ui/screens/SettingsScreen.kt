@@ -3,6 +3,7 @@ package vn.personal.coithi.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,6 +78,7 @@ import vn.personal.coithi.data.ScheduleCalculator
 import vn.personal.coithi.data.SchoolSettings
 import vn.personal.coithi.data.ThemeMode
 import vn.personal.coithi.data.TkbDefaults
+import vn.personal.coithi.reminder.ExamReminderScheduler
 import vn.personal.coithi.ui.CoithiUiState
 import vn.personal.coithi.ui.theme.LocalSemanticTokens
 import vn.personal.coithi.ui.theme.ScreenWidthTier
@@ -272,6 +274,60 @@ fun SettingsScreen(
                             onClick = { onReminderMinutesChange(mins) },
                             label = { Text("Trước $label") }
                         )
+                    }
+                }
+
+                val notifReady = ExamReminderScheduler.areNotificationsReady(context)
+                val exactReady = ExamReminderScheduler.canScheduleExactAlarms(context)
+                if (!notifReady || !exactReady) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (!notifReady) MaterialTheme.colorScheme.errorContainer
+                        else semantic.warningContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (!notifReady) {
+                                    "Thông báo của Coi Thi đang bị tắt trong hệ thống — nhắc lịch sẽ không hiển thị."
+                                } else {
+                                    "Bật quyền Báo thức & lời nhắc để thông báo nổ đúng giờ (tránh trễ khi máy khóa)."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (!notifReady) MaterialTheme.colorScheme.onErrorContainer
+                                else semantic.onWarningContainer
+                            )
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        val action = if (!notifReady) {
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            }
+                                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                        } else {
+                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                        }
+                                        context.startActivity(action)
+                                    }
+                                },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Text(
+                                    text = if (!notifReady) "Mở cài đặt thông báo" else "Cấp quyền báo thức đúng giờ",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
                     }
                 }
             }

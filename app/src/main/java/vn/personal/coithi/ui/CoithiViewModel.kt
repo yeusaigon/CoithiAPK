@@ -195,7 +195,12 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.value.schedules.map { if (it.id == normalizedItem.id) normalizedItem else it }
         }
         persistLocalSchedules(updatedList)
-        emitMessage(if (isNew) "Đã thêm lịch thi mới" else "Đã cập nhật lịch thi")
+        val conflict = ScheduleCalculator.computeDayInsights(updatedList)[normalizedItem.id]
+        if (conflict?.hasConflict == true && !conflict.conflictSubject.isNullOrBlank()) {
+            emitMessage("⚠️ Lưu ý: Trùng tiết với môn \"${conflict.conflictSubject}\" cùng ngày!")
+        } else {
+            emitMessage(if (isNew) "Đã thêm lịch thi mới" else "Đã cập nhật lịch thi")
+        }
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -374,11 +379,22 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             _uiState.update { it.copy(scanningOneUni = false) }
-            res.onSuccess { candidates ->
+            res.onSuccess { scanResult ->
+                val candidates = scanResult.candidates
                 if (candidates.isEmpty()) {
-                    emitMessage("Không nhận diện được ca coi thi từ ảnh đã chọn")
+                    val hint = when {
+                        scanResult.missingDateHeaderCount > 0 ->
+                            "Thấy ${scanResult.missingDateHeaderCount} ca thi nhưng thiếu tiêu đề ngày (VD: Th 7, 19/12) trong ảnh."
+                        scanResult.skippedTeachingOnlyCount > 0 ->
+                            "Ảnh chỉ thấy Lịch giảng dạy (${scanResult.skippedTeachingOnlyCount} mục), chưa thấy Lịch coi thi."
+                        else -> "Không nhận diện được ca coi thi từ ảnh đã chọn."
+                    }
+                    emitMessage(hint)
                 } else {
                     _uiState.update { it.copy(pendingSyncCandidates = candidates) }
+                    if (scanResult.missingDateHeaderCount > 0) {
+                        emitMessage("Lưu ý: Có ${scanResult.missingDateHeaderCount} ca trong ảnh bị thiếu tiêu đề ngày phía trên.")
+                    }
                 }
             }.onFailure { err ->
                 emitMessage("Lỗi đọc ảnh: ${err.localizedMessage ?: err.javaClass.simpleName}")
@@ -398,7 +414,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             }
             res.onSuccess { candidates ->
                 if (candidates.isEmpty()) {
-                    emitMessage("Không tìm thấy lịch có phòng thi mới trong Lịch điện thoại")
+                    emitMessage("Chưa thấy phòng thi mới trong Lịch máy. Hãy kiểm tra đồng bộ Lịch của OneUni.")
                 } else {
                     _uiState.update { it.copy(pendingSyncCandidates = candidates) }
                 }

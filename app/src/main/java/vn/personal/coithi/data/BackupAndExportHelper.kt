@@ -184,6 +184,16 @@ object BackupAndExportHelper {
                 runCatching { Instant.parse(trimmed).toEpochMilli() }
                     .recoverCatching { OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
                     .recoverCatching {
+                        val iso = Regex("""(\d{4})[/-](\d{1,2})[/-](\d{1,2})""").find(trimmed)
+                        if (iso != null) {
+                            val y = iso.groupValues[1].toInt()
+                            val m = iso.groupValues[2].toInt()
+                            val d = iso.groupValues[3].toInt()
+                            return@recoverCatching Calendar.getInstance().apply {
+                                set(y, m - 1, d, 0, 0, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                        }
                         val match = Regex("""(\d{1,2})[/-](\d{1,2})[/-](\d{4})""").find(trimmed)
                         if (match != null) {
                             val d = match.groupValues[1].toInt()

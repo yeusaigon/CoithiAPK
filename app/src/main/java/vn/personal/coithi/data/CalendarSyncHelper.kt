@@ -81,7 +81,7 @@ object CalendarSyncHelper {
             val normTitle = ScheduleCalculator.normalizeVietnamese(ev.title)
             val normDesc = ScheduleCalculator.normalizeVietnamese(ev.description)
             val cleanTitle = ev.title
-                .replace(Regex("""^(?:Coi\s*thi|Lịch\s*coi\s*thi|Giám\s*thị)\s*[:\-–]\s*""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""^(?:Coi\s*thi|L[ịi]ch\s*coi\s*thi|Gi[aá]m\s*th[ịi]|G[aá]c\s*thi)\s*[:\-–]\s*""", RegexOption.IGNORE_CASE), "")
                 .trim()
             val normCleanTitle = ScheduleCalculator.normalizeVietnamese(cleanTitle)
 
@@ -119,7 +119,12 @@ object CalendarSyncHelper {
                         selected = true
                     )
                 }
-            } else if (matched == null && (normTitle.contains("coi thi") || normDesc.contains("coi thi"))) {
+            } else if (
+                matched == null &&
+                listOf("coi thi", "giam thi", "gac thi").any { kw ->
+                    normTitle.contains(kw) || normDesc.contains(kw)
+                }
+            ) {
                 val (sP, eP) = inferPeriodBoundsFromMillis(ev.startMillis, ev.endMillis, timeMap)
                 val roomText = ev.location.takeIf { it.isNotBlank() }?.let {
                     if (it.startsWith("Phòng", ignoreCase = true)) it else "Phòng $it"

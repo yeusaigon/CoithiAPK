@@ -1,5 +1,10 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.1 (`versionCode 7` — 2026-12-25)
+- **Kiểm thử 100 kịch bản biên & Thông báo hỗ trợ chủ động:**
+  - Vá 5 lỗi biên phát hiện qua bộ test 100 kịch bản (`111` unit test tổng): hỗ trợ cột Excel `Phòng thi` và định dạng ngày ISO `yyyy-MM-dd` trong cả Excel lẫn JSON Backup; tách thống kê `Tiết` và `Buổi` khi cùng một môn xuất hiện ở cả 2 chế độ; xử lý tuần giao thừa (`28/12 - 03/01/2027`) khi quét ảnh OneUni OCR; nhận diện từ khóa `"Giám thị"` / `"Gác thi"` khi đồng bộ Lịch điện thoại; và báo chi tiết nguyên nhân nếu ảnh chụp OneUni bị cắt mất tiêu đề ngày hoặc chỉ có *Lịch giảng dạy*.
+  - Cảnh báo ngay khi lưu ca thi bị **trùng tiết** và hiển thị hướng dẫn mở **Cài đặt thông báo / Báo thức đúng giờ** ngay trong *Cài đặt* nếu máy đang tắt quyền.
+
 ## v1.3.0 (`versionCode 6` — 2026-12-25)
 - **Bộ tính năng thực chiến cho Giảng viên coi thi:**
   - **Sửa nhanh phòng thi 1 chạm & Gợi ý phòng:** Chạm trực tiếp vào pill phòng thi (hoặc `+ Thêm phòng thi`) ngay trên từng thẻ lịch để điền/đổi phòng tức thì kèm gợi ý các phòng gần đây.

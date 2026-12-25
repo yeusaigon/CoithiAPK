@@ -40,17 +40,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-enum class MainPage(
-    val title: String,
-    val subtitle: String,
-    val drawerLabel: String
+enum class MainTab(
+    val navLabel: String,
+    val title: String
 ) {
-    DASHBOARD("Bảng điều khiển", "TỔNG QUAN", "Bảng điều khiển"),
-    STATS("Phân tích & Thống kê", "THỐNG KÊ", "Phân tích & Thống kê"),
-    INCOME("Quản lý thu nhập", "THỐNG KÊ", "Quản lý thu nhập"),
-    TKB("Thời khóa biểu - IUH", "TRA CỨU", "Thời khóa biểu - IUH"),
-    SETTINGS("Cài đặt hệ thống", "HỆ THỐNG", "Cài đặt hệ thống"),
-    FAQ("Hướng dẫn sử dụng", "TRỢ GIÚP", "Hướng dẫn & FAQ")
+    DASHBOARD("Lịch thi", "Coi Thi"),
+    STATS_TKB("Thống kê", "Thống kê & TKB"),
+    INCOME("Thu nhập", "Thu nhập"),
+    SETTINGS("Cài đặt", "Cài đặt")
 }
 
 data class UiBannerMessage(
@@ -63,8 +60,11 @@ data class CoithiUiState(
     val schoolSettings: SchoolSettings = SchoolSettings(),
     val incomeSettings: IncomeSettings = IncomeSettings(),
     val reminderSettings: ReminderSettings = ReminderSettings(),
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = true,
     val scheduleFilter: ScheduleFilter = ScheduleFilter.ALL,
+    val incomeSelectedMonth: String = "all",
+    val incomeShowDates: Boolean = true,
     val nowMillis: Long = System.currentTimeMillis(),
     val isFirebaseConfigured: Boolean = false,
     val authUser: AuthUserInfo? = null,
@@ -78,6 +78,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
 
     private val store = LocalScheduleStore(application)
     private val firebase = FirebaseSyncRepository(application)
+    private var incomeMonthInitialized = false
 
     private val _uiState = MutableStateFlow(
         CoithiUiState(
@@ -86,6 +87,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             incomeSettings = store.loadIncomeSettings(),
             reminderSettings = store.loadReminderSettings(),
             themeMode = store.loadThemeMode(),
+            dynamicColorEnabled = store.loadDynamicColorEnabled(),
             isFirebaseConfigured = firebase.isConfigured,
             authUser = firebase.currentUser()
         )
@@ -98,10 +100,24 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
     private var listenerDetacher: (() -> Unit)? = null
 
     init {
+        initIncomeMonthDefault(_uiState.value.schedules)
         startClockTicker()
         attachFirebaseIfSignedIn()
         refreshSideEffects()
         checkForUpdates(manual = false)
+    }
+
+    private fun initIncomeMonthDefault(schedules: List<ScheduleItem>) {
+        if (!incomeMonthInitialized && schedules.isNotEmpty()) {
+            val latestMonth = schedules
+                .map { ScheduleCalculator.monthKey(it.examDateMillis) }
+                .distinct()
+                .maxOrNull()
+            if (latestMonth != null) {
+                incomeMonthInitialized = true
+                _uiState.update { it.copy(incomeSelectedMonth = latestMonth) }
+            }
+        }
     }
 
     private fun startClockTicker() {
@@ -122,16 +138,30 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(scheduleFilter = filter) }
     }
 
+    fun setIncomeSelectedMonth(monthKey: String) {
+        incomeMonthInitialized = true
+        _uiState.update { it.copy(incomeSelectedMonth = monthKey) }
+    }
+
+    fun setIncomeShowDates(show: Boolean) {
+        _uiState.update { it.copy(incomeShowDates = show) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         store.saveThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        store.saveDynamicColorEnabled(enabled)
+        _uiState.update { it.copy(dynamicColorEnabled = enabled) }
     }
 
     fun setReminderSettings(settings: ReminderSettings) {
         store.saveReminderSettings(settings)
         _uiState.update { it.copy(reminderSettings = settings) }
         refreshSideEffects()
-        emitMessage(if (settings.enabled) "Đã kích hoạt nhắc lịch coi thi" else "Đã tắt nhắc lịch")
+        emitMessage(if (settings.enabled) "Đã bật nhắc lịch coi thi" else "Đã tắt nhắc lịch")
     }
 
     fun upsertSchedule(item: ScheduleItem, isNew: Boolean) {
@@ -145,7 +175,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.value.schedules.map { if (it.id == normalizedItem.id) normalizedItem else it }
         }
         persistLocalSchedules(updatedList)
-        emitMessage(if (isNew) "Đã thêm mới lịch thi thành công" else "Đã cập nhật lịch thi thành công")
+        emitMessage(if (isNew) "Đã thêm lịch thi mới" else "Đã cập nhật lịch thi")
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -159,13 +189,11 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteSchedule(schedule: ScheduleItem) {
         val updated = _uiState.value.schedules.filterNot { it.id == schedule.id }
         persistLocalSchedules(updated)
-        _messages.tryEmit(UiBannerMessage("Đã xóa lịch thi: ${schedule.subject}", undoSchedule = schedule))
+        _messages.tryEmit(UiBannerMessage("Đã xóa: ${schedule.subject}", undoSchedule = schedule))
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
-            viewModelScope.launch {
-                firebase.deleteSchedules(uid, listOf(schedule.id))
-            }
+            viewModelScope.launch { firebase.deleteSchedules(uid, listOf(schedule.id)) }
         }
     }
 
@@ -184,19 +212,17 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         }.map { it.id }
 
         if (toDeleteIds.isEmpty()) {
-            emitMessage("Không tìm thấy dữ liệu hợp lệ để xóa")
+            emitMessage("Không có lịch sắp tới phù hợp để xóa")
             return
         }
 
         val idSet = toDeleteIds.toSet()
         persistLocalSchedules(state.schedules.filterNot { it.id in idSet })
-        emitMessage("Đã xóa ${toDeleteIds.size} lịch thi sắp tới")
+        emitMessage("Đã xóa ${toDeleteIds.size} lịch sắp tới")
 
         val uid = state.authUser?.uid
         if (uid != null && firebase.isConfigured) {
-            viewModelScope.launch {
-                firebase.deleteSchedules(uid, toDeleteIds)
-            }
+            viewModelScope.launch { firebase.deleteSchedules(uid, toDeleteIds) }
         }
     }
 
@@ -209,7 +235,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         if (toDeleteIds.isEmpty()) return
         val idSet = toDeleteIds.toSet()
         persistLocalSchedules(state.schedules.filterNot { it.id in idSet })
-        emitMessage("Đã dọn dẹp thành công ${toDeleteIds.size} lịch thi cũ")
+        emitMessage("Đã dọn dẹp ${toDeleteIds.size} lịch thi")
 
         val uid = state.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -220,7 +246,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteAllSchedules() {
         val ids = _uiState.value.schedules.map { it.id }
         persistLocalSchedules(emptyList())
-        emitMessage("Đã xóa sạch toàn bộ lịch coi thi khỏi hệ thống")
+        emitMessage("Đã xóa toàn bộ lịch coi thi")
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured && ids.isNotEmpty()) {
@@ -232,7 +258,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         store.saveSchoolSettings(settings)
         _uiState.update { it.copy(schoolSettings = settings) }
         refreshSideEffects()
-        emitMessage("Đã lưu cấu hình giờ học thành công")
+        emitMessage("Đã lưu cấu hình khung giờ")
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -243,7 +269,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
     fun saveIncomeSettings(settings: IncomeSettings) {
         store.saveIncomeSettings(settings)
         _uiState.update { it.copy(incomeSettings = settings) }
-        emitMessage("Đã lưu cấu hình đơn giá thành công")
+        emitMessage("Đã lưu cấu hình đơn giá")
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -295,7 +321,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         persistLocalSchedules(toAdd + existing)
-        emitMessage("Đã nạp ${toAdd.size} lịch coi thi mới")
+        emitMessage("Đã nhập ${toAdd.size} lịch coi thi mới")
 
         val uid = _uiState.value.authUser?.uid
         if (uid != null && firebase.isConfigured) {
@@ -324,10 +350,10 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                 shareCacheFile(
                     file = file,
                     mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    title = "Xuất file Excel lịch coi thi"
+                    title = "Xuất lịch coi thi Excel"
                 )
             }.onFailure {
-                emitMessage("Lỗi khi xuất file Excel: ${it.localizedMessage}")
+                emitMessage("Lỗi xuất Excel: ${it.localizedMessage}")
             }
         }
     }
@@ -347,8 +373,8 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                     } ?: error("Không ghi được file sao lưu")
                 }
             }
-            res.onSuccess { emitMessage("Đã tải file sao lưu thành công!") }
-                .onFailure { emitMessage("Lỗi khi tạo file sao lưu: ${it.localizedMessage}") }
+            res.onSuccess { emitMessage("Đã lưu bản sao JSON thành công") }
+                .onFailure { emitMessage("Lỗi sao lưu: ${it.localizedMessage}") }
         }
     }
 
@@ -360,7 +386,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                         it.bufferedReader().readText()
                     } ?: error("Không đọc được file JSON")
                     BackupAndExportHelper.parseBackupJson(text)
-                        ?: error("File JSON không chứa danh sách lịch thi hợp lệ")
+                        ?: error("File JSON không hợp lệ")
                 }
             }
             parsed.onSuccess { backup ->
@@ -374,7 +400,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { st -> st.copy(incomeSettings = it) }
                 }
                 refreshSideEffects()
-                emitMessage("Khôi phục thành công ${backup.schedules.size} lịch thi!")
+                emitMessage("Đã khôi phục ${backup.schedules.size} lịch thi")
 
                 val uid = _uiState.value.authUser?.uid
                 if (uid != null && firebase.isConfigured) {
@@ -386,14 +412,14 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }.onFailure {
-                emitMessage(it.localizedMessage ?: "File JSON không hợp lệ")
+                emitMessage(it.localizedMessage ?: "Lỗi khôi phục file JSON")
             }
         }
     }
 
     fun shareIcsForSchedules(schedules: List<ScheduleItem>, fileName: String) {
         if (schedules.isEmpty()) {
-            emitMessage("Không có dữ liệu trong thời gian này")
+            emitMessage("Không có dữ liệu lịch để xuất")
             return
         }
         val timeMap = ScheduleCalculator.activeTimeMap(_uiState.value.schoolSettings)
@@ -407,22 +433,24 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             fileRes.onSuccess { file ->
-                shareCacheFile(file, "text/calendar", "Đồng bộ Lịch (.ics)")
+                shareCacheFile(file, "text/calendar", "Đồng bộ lịch (.ics)")
             }.onFailure {
-                emitMessage("Lỗi tạo file .ICS")
+                emitMessage("Lỗi tạo file .ics")
             }
         }
     }
 
-    fun exportIncomePdfAndShare(selectedMonthKey: String, showDates: Boolean) {
+    fun exportCurrentIncomePdf() {
         val state = _uiState.value
+        val selectedMonthKey = state.incomeSelectedMonth
+        val showDates = state.incomeShowDates
         val summary = ScheduleCalculator.computeIncomeSummary(
             schedules = state.schedules,
             selectedMonthKey = selectedMonthKey,
             settings = state.incomeSettings
         )
         if (summary.breakdown.isEmpty()) {
-            emitMessage("Không có dữ liệu để xuất báo cáo")
+            emitMessage("Không có dữ liệu thu nhập trong giai đoạn đã chọn")
             return
         }
         val periodLabel = if (selectedMonthKey == "all") "Tất cả thời gian" else ScheduleCalculator.formatMonthLabel(selectedMonthKey)
@@ -445,7 +473,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             fileRes.onSuccess { file ->
                 shareCacheFile(file, "application/pdf", "Báo cáo thu nhập PDF")
             }.onFailure {
-                emitMessage("Lỗi xuất báo cáo PDF: ${it.localizedMessage}")
+                emitMessage("Lỗi xuất PDF: ${it.localizedMessage}")
             }
         }
     }
@@ -509,7 +537,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         listenerDetacher = null
         firebase.signOut()
         _uiState.update { it.copy(authUser = null, isSyncing = false) }
-        emitMessage("Đã đăng xuất khỏi tài khoản")
+        emitMessage("Đã đăng xuất khỏi tài khoản Cloud")
     }
 
     private fun attachFirebaseIfSignedIn() {
@@ -541,6 +569,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun persistLocalSchedules(list: List<ScheduleItem>) {
         store.saveSchedules(list)
+        initIncomeMonthDefault(list)
         _uiState.update { it.copy(schedules = list) }
         refreshSideEffects()
     }
@@ -561,7 +590,7 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent(Intent.createChooser(intent, title)).apply {
+        val chooser = Intent.createChooser(intent, title).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         app.startActivity(chooser)
@@ -581,13 +610,6 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         set.addAll(TkbDefaults.defaultSubjects)
         _uiState.value.schedules.forEach { set.add(it.subject) }
         return set.toList()
-    }
-
-    fun prioritySubjectSuggestions(): List<String> {
-        return _uiState.value.schedules
-            .filter { it.isPriority }
-            .map { it.subject }
-            .distinct()
     }
 
     fun activeTimeMap(): Map<Int, PeriodTimeSlot> =

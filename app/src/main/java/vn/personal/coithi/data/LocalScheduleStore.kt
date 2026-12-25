@@ -140,11 +140,19 @@ class LocalScheduleStore(context: Context) {
     }
 
     fun loadThemeMode(): ThemeMode {
-        return ThemeMode.fromWire(prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.wireValue))
+        return ThemeMode.fromWire(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.wireValue))
     }
 
     fun saveThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.wireValue).apply()
+    }
+
+    fun loadDynamicColorEnabled(): Boolean {
+        return prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
+    }
+
+    fun saveDynamicColorEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
     }
 
     companion object {
@@ -154,5 +162,6 @@ class LocalScheduleStore(context: Context) {
         private const val KEY_REMINDER_ENABLED = "reminder_enabled"
         private const val KEY_REMINDER_MINUTES = "reminder_minutes_before"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_DYNAMIC_COLOR = "dynamic_color_enabled"
     }
 }

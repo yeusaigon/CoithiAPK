@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,32 +25,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import vn.personal.coithi.R
-import vn.personal.coithi.ui.theme.LocalCoithiPalette
+import vn.personal.coithi.ui.theme.isReduceMotionEnabled
 
 @Composable
 fun CoithiSplashOverlay(onFinished: () -> Unit) {
-    val palette = LocalCoithiPalette.current
-    val logoScale = remember { Animatable(0.86f) }
-    val contentAlpha = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
+    val logoScale = remember { Animatable(if (reduceMotion) 1f else 0.88f) }
+    val contentAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
 
-    LaunchedEffect(Unit) {
-        contentAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
-        logoScale.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
-        delay(550L)
-        contentAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
-        onFinished()
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            delay(320L)
+            onFinished()
+        } else {
+            contentAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+            logoScale.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+            delay(460L)
+            contentAlpha.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+            onFinished()
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.canvas)
+            .background(MaterialTheme.colorScheme.surface)
             .alpha(contentAlpha.value),
         contentAlignment = Alignment.Center
     ) {
@@ -59,15 +67,15 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
             modifier = Modifier.scale(logoScale.value)
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = androidx.compose.ui.graphics.Color.White,
-                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White,
+                tonalElevation = 2.dp,
                 shadowElevation = 6.dp,
                 modifier = Modifier.size(92.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.coithi_logo),
-                    contentDescription = "Sổ Tay Coi Thi",
+                    contentDescription = "Coi Thi",
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(10.dp)
@@ -75,30 +83,27 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "SỔ TAY COI THI",
-                fontSize = 20.sp,
+                text = "Coi Thi",
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp,
-                color = palette.textPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Trợ lý quản lý lịch coi thi",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.textSecondary
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         Text(
-            text = "Phan Minh Trí • Coithi Android",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textSecondary,
+            text = "Phan Minh Trí • Coi Thi Android",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 26.dp)
+                .padding(bottom = 24.dp)
         )
     }
 }

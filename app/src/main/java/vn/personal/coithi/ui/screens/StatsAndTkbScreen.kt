@@ -1,7 +1,7 @@
 package vn.personal.coithi.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,11 +24,18 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,9 +45,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.personal.coithi.data.ScheduleCalculator
@@ -48,7 +56,6 @@ import vn.personal.coithi.data.ScheduleItem
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.data.TkbRow
 import vn.personal.coithi.ui.CoithiUiState
-import vn.personal.coithi.ui.theme.LocalCoithiPalette
 
 private enum class StatsSubTab(val label: String) {
     HISTORY("Lịch sử"),
@@ -58,16 +65,16 @@ private enum class StatsSubTab(val label: String) {
 
 private enum class TkbTab(val label: String) {
     STUDY("Lý thuyết"),
-    EXAM_60("Thi 60 phút"),
-    EXAM_90("Thi 90 phút")
+    EXAM_60("Thi 60p"),
+    EXAM_90("Thi 90p")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsAndTkbScreen(
     state: CoithiUiState,
     onDeleteSchedule: (ScheduleItem) -> Unit
 ) {
-    val palette = LocalCoithiPalette.current
     val timeMap = remember(state.schoolSettings) {
         ScheduleCalculator.activeTimeMap(state.schoolSettings)
     }
@@ -94,63 +101,29 @@ fun StatsAndTkbScreen(
         ScheduleCalculator.computeSixMonthStats(state.schedules, state.nowMillis, timeMap).reversed()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        val tabs = StatsSubTab.entries
+        PrimaryTabRow(
+            selectedTabIndex = activeTab.ordinal,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Text(
-                text = "TRA CỨU & PHÂN TÍCH",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = palette.textSecondary
-            )
-            Text(
-                text = "Thống kê & TKB IUH",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.textPrimary
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = palette.cardAlt,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    StatsSubTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (selected) palette.card else Color.Transparent,
-                            shadowElevation = if (selected) 1.dp else 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { activeTab = tab }
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) palette.textPrimary else palette.textSecondary
-                                )
-                            }
-                        }
+            tabs.forEach { tab ->
+                Tab(
+                    selected = activeTab == tab,
+                    onClick = { activeTab = tab },
+                    text = {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                }
+                )
             }
         }
 
@@ -158,8 +131,8 @@ fun StatsAndTkbScreen(
             StatsSubTab.HISTORY -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (historyMonths.isNotEmpty()) {
                         item {
@@ -167,12 +140,12 @@ fun StatsAndTkbScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilterChip(
                                     selected = selectedHistoryMonth == "all",
                                     onClick = { selectedHistoryMonth = "all" },
-                                    label = { Text("Tất cả") }
+                                    label = { Text("Tất cả (${pastList.size})") }
                                 )
                                 historyMonths.forEach { m ->
                                     FilterChip(
@@ -185,95 +158,80 @@ fun StatsAndTkbScreen(
                         }
                     }
 
-                    if (groupedHistory.isEmpty()) {
+                    if (filteredHistory.isEmpty()) {
                         item {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.card,
-                                border = BorderStroke(1.dp, palette.border),
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Chưa có ca coi thi nào đã kết thúc trong khoảng thời gian này.",
-                                    color = palette.textSecondary,
-                                    fontSize = 13.5.sp,
-                                    modifier = Modifier.padding(18.dp)
+                                    text = "Chưa có lịch thi nào đã qua.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(24.dp)
                                 )
                             }
                         }
                     } else {
-                        groupedHistory.forEach { (monthKey, itemsInMonth) ->
+                        groupedHistory.forEach { (monthKey, list) ->
                             item(key = "hist_hdr_$monthKey") {
-                                Text(
-                                    text = ScheduleCalculator.formatMonthLabel(monthKey).uppercase(),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.textSecondary,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = ScheduleCalculator.formatMonthLabel(monthKey),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "${list.size} buổi",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            items(itemsInMonth, key = { it.id }) { s ->
-                                val (dayNum, dayLabel, isWeekend) = ScheduleCalculator.dayBadge(s.examDateMillis)
+
+                            items(list, key = { it.id }) { item ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = palette.card,
-                                    border = BorderStroke(1.dp, palette.border),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (isWeekend) palette.crimsonSoft else palette.cardAlt,
-                                            modifier = Modifier.width(46.dp)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                modifier = Modifier.padding(vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = dayNum,
-                                                    fontSize = 16.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isWeekend) palette.crimson else palette.textPrimary
-                                                )
-                                                Text(
-                                                    text = dayLabel,
-                                                    fontSize = 10.sp,
-                                                    color = if (isWeekend) palette.crimson else palette.textSecondary
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = s.subject,
-                                                fontSize = 14.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = palette.textPrimary
+                                                text = item.subject,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
-                                                text = ScheduleCalculator.formatScheduleTimeLine(s, timeMap),
-                                                fontSize = 12.sp,
-                                                color = palette.textSecondary
+                                                text = "${ScheduleCalculator.formatShortDate(item.examDateMillis)} • ${
+                                                    ScheduleCalculator.formatScheduleTimeLine(item, timeMap)
+                                                }",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            if (s.note.isNotBlank()) {
-                                                Text(
-                                                    text = s.note,
-                                                    fontSize = 12.sp,
-                                                    color = palette.gold
-                                                )
-                                            }
                                         }
-                                        IconButton(onClick = { deleteTarget = s }) {
+                                        IconButton(onClick = { deleteTarget = item }) {
                                             Icon(
                                                 imageVector = Icons.Outlined.DeleteOutline,
-                                                contentDescription = "Xóa khỏi lịch sử",
-                                                tint = palette.crimson
+                                                contentDescription = "Xóa lịch",
+                                                tint = MaterialTheme.colorScheme.error
                                             )
                                         }
                                     }
@@ -285,77 +243,113 @@ fun StatsAndTkbScreen(
             }
 
             StatsSubTab.SUMMARY -> {
-                val totalSessions = sixMonthStats.sumOf { it.sessions }
-                val totalPeriods = sixMonthStats.sumOf { it.periods }
+                val maxSessions = (sixMonthStats.maxOfOrNull { it.sessions } ?: 1).coerceAtLeast(1)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = palette.card,
-                            border = BorderStroke(1.dp, palette.border),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 Text(
-                                    text = "Bảng tổng hợp 6 tháng gần nhất",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.textPrimary
+                                    text = "Biểu đồ số buổi coi thi (6 tháng gần nhất)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Thời gian", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary, modifier = Modifier.weight(1.4f))
-                                    Text("Số buổi", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary, modifier = Modifier.weight(1f))
-                                    Text("Số tiết", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
+                                sixMonthStats.forEach { stat ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = stat.monthLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${stat.sessions} buổi • ${stat.periods} tiết",
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(10.dp)
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                        ) {
+                                            val ratio = (stat.sessions.toFloat() / maxSessions.toFloat()).coerceIn(0f, 1f)
+                                            if (ratio > 0f) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(ratio)
+                                                        .height(10.dp)
+                                                        .clip(RoundedCornerShape(99.dp))
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = palette.border)
-                                sixMonthStats.forEach { row ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                            }
+                        }
+                    }
+
+                    items(sixMonthStats) { stat ->
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stat.monthLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
                                     ) {
                                         Text(
-                                            text = row.monthLabel,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = palette.textPrimary,
-                                            modifier = Modifier.weight(1.4f)
-                                        )
-                                        Text(
-                                            text = "${row.sessions} buổi",
-                                            fontSize = 13.sp,
-                                            color = palette.textSecondary,
-                                            style = TextStyle(fontFeatureSettings = "tnum"),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = "${row.periods} tiết",
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.blue,
-                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                            text = "${stat.sessions} buổi",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
-                                    HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("TỔNG CỘNG", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.weight(1.4f))
-                                    Text("$totalSessions buổi", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.weight(1f))
-                                    Text("$totalPeriods tiết", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = palette.blue)
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.tertiaryContainer
+                                    ) {
+                                        Text(
+                                            text = "${stat.periods} tiết",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -364,36 +358,127 @@ fun StatsAndTkbScreen(
             }
 
             StatsSubTab.TKB -> {
-                val rows = when (tkbTab) {
+                val rows: List<TkbRow> = when (tkbTab) {
                     TkbTab.STUDY -> TkbDefaults.studyRows
                     TkbTab.EXAM_60 -> TkbDefaults.exam60Rows
                     TkbTab.EXAM_90 -> TkbDefaults.exam90Rows
                 }
-                val groupedBySession = remember(rows) { rows.groupBy { it.session } }
-
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            TkbTab.entries.forEach { t ->
-                                FilterChip(
-                                    selected = tkbTab == t,
-                                    onClick = { tkbTab = t },
-                                    label = { Text(t.label, fontSize = 12.5.sp) }
-                                )
+                        val tkbTabs = TkbTab.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            tkbTabs.forEachIndexed { index, sub ->
+                                SegmentedButton(
+                                    selected = tkbTab == sub,
+                                    onClick = { tkbTab = sub },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = tkbTabs.size),
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                ) {
+                                    Text(
+                                        text = sub.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
 
-                    groupedBySession.forEach { (sessionName, sessionRows) ->
-                        item(key = "tkb_$sessionName") {
-                            TkbSessionCard(sessionName = sessionName, rows = sessionRows)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                rows.forEachIndexed { idx, row ->
+                                    if (row.isBreak) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = row.periodLabel,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = row.timeLabel,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    if (row.session.isNotBlank()) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = row.session,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = row.periodLabel,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                                if (row.subLabel.isNotBlank()) {
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Text(
+                                                        text = row.subLabel,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = row.timeLabel,
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    if (idx < rows.lastIndex) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -404,106 +489,34 @@ fun StatsAndTkbScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Xóa khỏi lịch sử?") },
-            text = { Text("Xóa vĩnh viễn ca thi \"${target.subject}\"?") },
+            title = { Text("Xóa lịch trong lịch sử?") },
+            text = {
+                Text(
+                    "Xóa lịch môn \"${target.subject}\" ngày ${
+                        ScheduleCalculator.formatShortDate(target.examDateMillis)
+                    }?"
+                )
+            },
             confirmButton = {
                 Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     onClick = {
                         onDeleteSchedule(target)
                         deleteTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.crimson)
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("Xóa")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Hủy") }
+                TextButton(
+                    onClick = { deleteTarget = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Hủy")
+                }
             }
         )
-    }
-}
-
-@Composable
-private fun TkbSessionCard(sessionName: String, rows: List<TkbRow>) {
-    val palette = LocalCoithiPalette.current
-    val accent = when (sessionName) {
-        "Sáng" -> palette.gold
-        "Chiều" -> palette.blue
-        else -> palette.navy
-    }
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = palette.card,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column {
-            Surface(
-                color = accent.copy(alpha = 0.08f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "CA $sessionName".uppercase(),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.8.sp,
-                    color = accent,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                )
-            }
-
-            rows.forEachIndexed { idx, r ->
-                if (r.isBreak) {
-                    Surface(
-                        color = palette.goldSoft.copy(alpha = 0.45f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = r.periodLabel.uppercase(),
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.gold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = r.periodLabel,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                            if (r.subLabel.isNotBlank()) {
-                                Text(
-                                    text = r.subLabel,
-                                    fontSize = 11.sp,
-                                    color = palette.gold
-                                )
-                            }
-                        }
-                        Text(
-                            text = r.timeLabel,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.blue,
-                            style = TextStyle(fontFeatureSettings = "tnum")
-                        )
-                    }
-                }
-                if (idx < rows.lastIndex) {
-                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
-                }
-            }
-        }
     }
 }

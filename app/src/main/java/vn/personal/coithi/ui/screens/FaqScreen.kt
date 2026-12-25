@@ -2,13 +2,13 @@ package vn.personal.coithi.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,11 +20,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,42 +42,88 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import vn.personal.coithi.R
-import vn.personal.coithi.ui.theme.LocalCoithiPalette
+import vn.personal.coithi.ui.theme.LocalSemanticTokens
 
 /**
- * Mirrors Web `src/app/admin/faq/page.tsx`: Header logo, Các tính năng chính,
- * Bắt đầu sử dụng (01-03), and Lưu ý quan trọng (OneUni disclaimer).
+ * Full-width M3 modal sheet/dialog for Help & OneUni Disclaimer, triggered from
+ * TopAppBar `?` icon or Settings FAQ entry without occupying a main navigation tab.
  */
 @Composable
-fun FaqScreen() {
-    val palette = LocalCoithiPalette.current
+fun FaqDialog(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 28.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Hướng dẫn & Lưu ý",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Đóng hướng dẫn",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FaqContent(
+                    modifier = Modifier.weight(1f),
+                    onClose = onDismiss
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FaqContent(
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null
+) {
+    val semantic = LocalSemanticTokens.current
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.canvas),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header brand block
         item {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(76.dp)
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.size(72.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.coithi_logo),
-                        contentDescription = "Coithi",
+                        contentDescription = "Coi Thi",
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(8.dp)
@@ -81,45 +131,42 @@ fun FaqScreen() {
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Sổ Tay Coi Thi",
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = palette.textPrimary
+                    text = "Coi Thi",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Mọi thông tin bạn cần để sử dụng ứng dụng hiệu quả.",
-                    fontSize = 14.sp,
-                    color = palette.textSecondary,
+                    text = "Mọi thông tin bạn cần để quản lý lịch coi thi và thu nhập hiệu quả.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
             }
         }
 
-        // Card 1: Features
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.card,
-                border = BorderStroke(1.dp, palette.border),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.navy.copy(alpha = 0.06f),
-                            border = BorderStroke(1.dp, palette.navy.copy(alpha = 0.1f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Outlined.StarOutline,
                                     contentDescription = null,
-                                    tint = if (palette.isDark) palette.blue else palette.navy,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -127,13 +174,12 @@ fun FaqScreen() {
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Các tính năng chính",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    HorizontalDivider(color = palette.separator)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     FaqBullet("Quản lý lịch thi: ", "Thêm, sửa, xóa lịch coi thi nhanh chóng. Dữ liệu đồng bộ qua tài khoản Google.")
                     FaqBullet("Nhập & Xuất dữ liệu: ", "Hỗ trợ nhập lịch hàng loạt từ Excel (.xlsx) và xuất báo cáo PDF A4.")
@@ -143,30 +189,28 @@ fun FaqScreen() {
             }
         }
 
-        // Card 2: Getting Started
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.card,
-                border = BorderStroke(1.dp, palette.border),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.gold.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.15f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = semantic.warningContainer,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Outlined.PlayArrow,
                                     contentDescription = null,
-                                    tint = palette.gold,
+                                    tint = semantic.onWarningContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -174,55 +218,53 @@ fun FaqScreen() {
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Bắt đầu sử dụng",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    HorizontalDivider(color = palette.separator)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     FaqStep(
                         num = "01",
-                        title = "Đăng nhập tài khoản",
-                        desc = "Sử dụng tài khoản Google để hệ thống tự động đồng bộ dữ liệu của bạn trên Cloud với bản Web cũ."
+                        title = "Đăng nhập tài khoản Google",
+                        desc = "Hệ thống tự động đồng bộ lịch thi và đơn giá của bạn trên Cloud với bản Web cũ."
                     )
                     FaqStep(
                         num = "02",
                         title = "Thêm lịch thi mới",
-                        desc = "Nhấn nút + trên Bảng điều khiển, điền môn thi, ngày thi và các tiết bắt đầu/kết thúc hoặc chọn tab \"Theo Buổi\"."
+                        desc = "Nhấn nút Thêm lịch ở góc phải dưới, chọn môn thi, ngày thi và các tiết hoặc tab \"Theo Buổi\"."
                     )
                     FaqStep(
                         num = "03",
                         title = "Cài đặt đơn giá thù lao",
-                        desc = "Truy cập mục Quản lý thu nhập để thiết lập đơn giá coi thi mặc định, ngoại lệ theo môn và mức thuế tạm thu."
+                        desc = "Mở tab Thu nhập → Đơn giá để thiết lập thù lao mặc định, ngoại lệ theo môn và % thuế tạm thu."
                     )
                 }
             }
         }
 
-        // Card 3: Important Notice (Red Box)
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (palette.isDark) palette.crimsonSoft.copy(alpha = 0.4f) else Color(0xFFFEF2F2),
-                border = BorderStroke(1.dp, if (palette.isDark) palette.crimson.copy(alpha = 0.35f) else Color(0xFFFEE2E2)),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(18.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (palette.isDark) palette.crimsonSoft else Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = palette.crimson,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -230,29 +272,26 @@ fun FaqScreen() {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Lưu ý quan trọng",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.crimson
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Dữ liệu cá nhân: ") }
                                 append("Đây là ứng dụng hỗ trợ cá nhân, không phải ứng dụng chính thức của Nhà trường.")
                             },
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
-                            color = if (palette.isDark) palette.textPrimary else Color(0xFF7F1D1D)
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Phòng thi & Lịch thi: ") }
-                                append("Lịch thi có thể thay đổi bất thường. Để cập nhật phòng thi chính xác nhất, quý thầy cô vui lòng luôn đối chiếu trực tiếp với ứng dụng ")
+                                append("Lịch thi có thể thay đổi bất thường. Quý thầy cô vui lòng luôn đối chiếu trực tiếp với ứng dụng ")
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("OneUni") }
                                 append(" hoặc thông báo từ Phòng Khảo thí/Đào tạo.")
                             },
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
-                            color = if (palette.isDark) palette.textPrimary else Color(0xFF7F1D1D)
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
                 }
@@ -260,76 +299,83 @@ fun FaqScreen() {
         }
 
         item {
-            Text(
-                text = "Chúc quý thầy cô có một kỳ coi thi hiệu quả và thuận lợi!",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp)
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Chúc quý thầy cô có một kỳ coi thi hiệu quả và thuận lợi!",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                if (onClose != null) {
+                    Button(
+                        onClick = onClose,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Đã hiểu", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun FaqBullet(boldPrefix: String, rest: String) {
-    val palette = LocalCoithiPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
             shape = CircleShape,
-            color = palette.navy.copy(alpha = 0.08f),
+            color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier
-                .padding(top = 3.dp)
+                .padding(top = 2.dp)
                 .size(20.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Outlined.Check,
                     contentDescription = null,
-                    tint = if (palette.isDark) palette.blue else palette.navy,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(12.dp)
                 )
             }
         }
         Text(
             text = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = palette.textPrimary)) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) {
                     append(boldPrefix)
                 }
                 append(rest)
             },
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = palette.textSecondary
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
 private fun FaqStep(num: String, title: String, desc: String) {
-    val palette = LocalCoithiPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             text = num,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textSecondary.copy(alpha = 0.35f)
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = desc,
-                fontSize = 13.5.sp,
-                lineHeight = 20.sp,
-                color = palette.textSecondary
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

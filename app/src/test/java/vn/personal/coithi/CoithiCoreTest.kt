@@ -1,5 +1,6 @@
 package vn.personal.coithi
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +16,7 @@ import vn.personal.coithi.data.ScheduleItem
 import vn.personal.coithi.data.SchoolSettings
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.data.XlsxHelper
+import vn.personal.coithi.ui.theme.ScreenWidthTier
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
@@ -183,13 +185,23 @@ class CoithiCoreTest {
         assertTrue(ics.contains("SUMMARY:Coi thi: Toán rời rạc"))
         assertTrue(ics.contains("END:VCALENDAR"))
 
-        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.1.0", "1.0.0", 1L))
-        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.0.0", "1.0.0", 1L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.2.0", "1.1.0", 2L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.2.0", "1.2.0", 3L))
 
         val html = """<a href="/yeusaigon/CoithiAPK/releases/download/v1.0.1/Coithi_v1.0.1.apk">Download</a>"""
         assertEquals(
             "https://github.com/yeusaigon/CoithiAPK/releases/download/v1.0.1/Coithi_v1.0.1.apk",
             GitHubUpdateChecker.extractApkUrlFromExpandedAssetsHtml(html)
         )
+    }
+
+    @Test
+    fun screenWidthTier_classifiesAdaptiveBreakpointsCorrectly() {
+        assertEquals(ScreenWidthTier.COMPACT, ScreenWidthTier.fromWidth(360.dp))
+        assertEquals(ScreenWidthTier.COMPACT, ScreenWidthTier.fromWidth(599.dp))
+        assertEquals(ScreenWidthTier.MEDIUM, ScreenWidthTier.fromWidth(600.dp))
+        assertEquals(ScreenWidthTier.MEDIUM, ScreenWidthTier.fromWidth(839.dp))
+        assertEquals(ScreenWidthTier.EXPANDED, ScreenWidthTier.fromWidth(840.dp))
+        assertEquals(ScreenWidthTier.EXPANDED, ScreenWidthTier.fromWidth(1200.dp))
     }
 }

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -27,10 +26,14 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,14 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import vn.personal.coithi.data.ExamType
 import vn.personal.coithi.data.PeriodTimeSlot
 import vn.personal.coithi.data.ScheduleCalculator
 import vn.personal.coithi.data.ScheduleItem
-import vn.personal.coithi.ui.theme.LocalCoithiPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +64,6 @@ fun ScheduleFormSheet(
     onDismiss: () -> Unit,
     onSave: (ScheduleItem, isNew: Boolean) -> Unit
 ) {
-    val palette = LocalCoithiPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var entryMode by remember(editing) {
@@ -101,8 +102,8 @@ fun ScheduleFormSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.card,
-        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
@@ -114,53 +115,54 @@ fun ScheduleFormSheet(
         ) {
             Text(
                 text = if (editing == null) "Thêm lịch coi thi" else "Cập nhật lịch thi",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
 
-            // Mode selector
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ModePillButton(
-                    label = "Theo Tiết",
-                    selected = entryMode == ExamType.STANDARD,
-                    onClick = { entryMode = ExamType.STANDARD; errorMsg = null },
-                    modifier = Modifier.weight(1f)
-                )
-                ModePillButton(
-                    label = "Theo Buổi (Ưu tiên)",
-                    selected = entryMode == ExamType.SESSION,
-                    onClick = { entryMode = ExamType.SESSION; errorMsg = null },
-                    modifier = Modifier.weight(1f)
-                )
+            // M3 Expressive Segmented Button Row for Theo Tiết / Theo Buổi
+            val modes = listOf(ExamType.STANDARD to "Theo Tiết", ExamType.SESSION to "Theo Buổi (Ưu tiên)")
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        selected = entryMode == mode,
+                        onClick = {
+                            entryMode = mode
+                            errorMsg = null
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
             }
 
-            // Date selector
+            // Date selector (>= 48dp touch target)
             OutlinedButton(
                 onClick = { showDatePicker = true },
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "Ngày thi: ${ScheduleCalculator.formatShortDate(examDateMillis)}",
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.SemiBold
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge
                     )
                     Icon(
                         imageVector = Icons.Outlined.CalendarToday,
-                        contentDescription = null,
-                        tint = palette.blue
+                        contentDescription = "Chọn ngày thi",
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -172,7 +174,7 @@ fun ScheduleFormSheet(
                 label = { Text("Môn thi") },
                 placeholder = { Text("Ví dụ: Toán cao cấp") },
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -181,13 +183,13 @@ fun ScheduleFormSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     matchingSuggestions.forEach { sug ->
                         FilterChip(
                             selected = subject.equals(sug, ignoreCase = true),
                             onClick = { subject = sug; errorMsg = null },
-                            label = { Text(sug, fontSize = 12.sp) }
+                            label = { Text(sug, style = MaterialTheme.typography.labelMedium) }
                         )
                     }
                 }
@@ -209,7 +211,7 @@ fun ScheduleFormSheet(
                             readOnly = true,
                             label = { Text("Từ tiết") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = startExpanded) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
@@ -242,7 +244,7 @@ fun ScheduleFormSheet(
                             readOnly = true,
                             label = { Text("Đến tiết") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = endExpanded) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
@@ -266,9 +268,8 @@ fun ScheduleFormSheet(
             } else {
                 Text(
                     text = "Chọn buổi coi thi (ưu tiên)",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -277,11 +278,20 @@ fun ScheduleFormSheet(
                     listOf("Sáng", "Chiều", "Tối").forEach { session ->
                         val checked = session in selectedSessions
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (checked) palette.blue.copy(alpha = 0.10f) else palette.cardAlt,
-                            border = BorderStroke(1.dp, if (checked) palette.blue else palette.border),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (checked) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     selectedSessions = if (checked) selectedSessions - session else selectedSessions + session
                                     errorMsg = null
@@ -299,9 +309,12 @@ fun ScheduleFormSheet(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = session,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textPrimary,
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (checked) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
                                 )
                             }
                         }
@@ -315,16 +328,15 @@ fun ScheduleFormSheet(
                 label = { Text("Ghi chú (Phòng thi, cơ sở...)") },
                 placeholder = { Text("Ví dụ: Phòng B2.03") },
                 maxLines = 3,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             errorMsg?.let { msg ->
                 Text(
                     text = msg,
-                    color = palette.crimson,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
 
@@ -334,10 +346,12 @@ fun ScheduleFormSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Hủy")
+                    Text("Hủy", style = MaterialTheme.typography.labelLarge)
                 }
                 Button(
                     onClick = {
@@ -388,11 +402,16 @@ fun ScheduleFormSheet(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.blue),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(if (editing == null) "Lưu lịch" else "Cập nhật")
+                    Text(
+                        text = if (editing == null) "Lưu lịch" else "Cập nhật",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -409,49 +428,22 @@ fun ScheduleFormSheet(
                             examDateMillis = ScheduleCalculator.normalizeDateToLocalMidnight(it)
                         }
                         showDatePicker = false
-                    }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("Chọn")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
+                TextButton(
+                    onClick = { showDatePicker = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
                     Text("Đóng")
                 }
             }
         ) {
             DatePicker(state = pickerState)
-        }
-    }
-}
-
-@Composable
-private fun ModePillButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalCoithiPalette.current
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) palette.navy else palette.cardAlt,
-        border = BorderStroke(1.dp, if (selected) palette.navy else palette.border),
-        modifier = modifier
-            .height(42.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        ) {
-            Text(
-                text = label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) androidx.compose.ui.graphics.Color.White else palette.textPrimary
-            )
         }
     }
 }

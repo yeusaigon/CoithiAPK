@@ -11,9 +11,9 @@ enum class ExamType(val wireValue: String) {
 }
 
 enum class ThemeMode(val wireValue: String, val label: String) {
-    SYSTEM("system", "Theo hệ thống"),
+    SYSTEM("system", "Hệ thống"),
     LIGHT("light", "Sáng"),
-    DARK("dark", "Tối (OLED)");
+    DARK("dark", "Tối");
 
     companion object {
         fun fromWire(raw: String?): ThemeMode =

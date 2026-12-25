@@ -1,5 +1,10 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.2 (`versionCode 8` — 2026-12-25)
+- **Tinh gọn Giao diện & Kiểm tra cập nhật (`Cài đặt`):**
+  - Thiết kế lại thẻ **Giao diện** gọn và trực quan hơn: 3 thẻ chọn chế độ kèm biểu tượng (`Hệ thống` · `Sáng` · `Tối`) và 2 thẻ chọn màu (`Coi Thi` với 3 chấm màu thương hiệu **T·H·i** · `Hình nền` trên Android 12+).
+  - Tinh gọn mục **Trợ giúp & Cập nhật**: gom nút **Kiểm tra** nằm ngang cạnh số phiên bản hiện tại, loại bỏ nút *Trang tải bản mới* thừa và khung lồng không cần thiết.
+
 ## v1.3.1 (`versionCode 7` — 2026-12-25)
 - **Kiểm thử 100 kịch bản biên & Thông báo hỗ trợ chủ động:**
   - Vá 5 lỗi biên phát hiện qua bộ test 100 kịch bản (`111` unit test tổng): hỗ trợ cột Excel `Phòng thi` và định dạng ngày ISO `yyyy-MM-dd` trong cả Excel lẫn JSON Backup; tách thống kê `Tiết` và `Buổi` khi cùng một môn xuất hiện ở cả 2 chế độ; xử lý tuần giao thừa (`28/12 - 03/01/2027`) khi quét ảnh OneUni OCR; nhận diện từ khóa `"Giám thị"` / `"Gác thi"` khi đồng bộ Lịch điện thoại; và báo chi tiết nguyên nhân nếu ảnh chụp OneUni bị cắt mất tiêu đề ngày hoặc chỉ có *Lịch giảng dạy*.

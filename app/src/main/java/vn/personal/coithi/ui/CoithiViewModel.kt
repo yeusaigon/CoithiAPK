@@ -1,0 +1,595 @@
+package vn.personal.coithi.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import vn.personal.coithi.BuildConfig
+import vn.personal.coithi.data.AuthUserInfo
+import vn.personal.coithi.data.BackupAndExportHelper
+import vn.personal.coithi.data.FirebaseSyncRepository
+import vn.personal.coithi.data.GitHubReleaseInfo
+import vn.personal.coithi.data.GitHubUpdateChecker
+import vn.personal.coithi.data.IncomeSettings
+import vn.personal.coithi.data.LocalScheduleStore
+import vn.personal.coithi.data.PdfReportExporter
+import vn.personal.coithi.data.PeriodTimeSlot
+import vn.personal.coithi.data.ReminderSettings
+import vn.personal.coithi.data.ScheduleCalculator
+import vn.personal.coithi.data.ScheduleFilter
+import vn.personal.coithi.data.ScheduleItem
+import vn.personal.coithi.data.SchoolSettings
+import vn.personal.coithi.data.ThemeMode
+import vn.personal.coithi.data.TkbDefaults
+import vn.personal.coithi.data.XlsxHelper
+import vn.personal.coithi.reminder.ExamReminderScheduler
+import vn.personal.coithi.widget.NextExamWidgetProvider
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+
+enum class MainPage(
+    val title: String,
+    val subtitle: String,
+    val drawerLabel: String
+) {
+    DASHBOARD("Bảng điều khiển", "TỔNG QUAN", "Bảng điều khiển"),
+    STATS("Phân tích & Thống kê", "THỐNG KÊ", "Phân tích & Thống kê"),
+    INCOME("Quản lý thu nhập", "THỐNG KÊ", "Quản lý thu nhập"),
+    TKB("Thời khóa biểu - IUH", "TRA CỨU", "Thời khóa biểu - IUH"),
+    SETTINGS("Cài đặt hệ thống", "HỆ THỐNG", "Cài đặt hệ thống"),
+    FAQ("Hướng dẫn sử dụng", "TRỢ GIÚP", "Hướng dẫn & FAQ")
+}
+
+data class UiBannerMessage(
+    val text: String,
+    val undoSchedule: ScheduleItem? = null
+)
+
+data class CoithiUiState(
+    val schedules: List<ScheduleItem> = emptyList(),
+    val schoolSettings: SchoolSettings = SchoolSettings(),
+    val incomeSettings: IncomeSettings = IncomeSettings(),
+    val reminderSettings: ReminderSettings = ReminderSettings(),
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val scheduleFilter: ScheduleFilter = ScheduleFilter.ALL,
+    val nowMillis: Long = System.currentTimeMillis(),
+    val isFirebaseConfigured: Boolean = false,
+    val authUser: AuthUserInfo? = null,
+    val isSyncing: Boolean = false,
+    val availableUpdate: GitHubReleaseInfo? = null,
+    val checkingUpdate: Boolean = false,
+    val pendingExcelImport: List<ScheduleItem>? = null
+)
+
+class CoithiViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val store = LocalScheduleStore(application)
+    private val firebase = FirebaseSyncRepository(application)
+
+    private val _uiState = MutableStateFlow(
+        CoithiUiState(
+            schedules = store.loadSchedules(),
+            schoolSettings = store.loadSchoolSettings(),
+            incomeSettings = store.loadIncomeSettings(),
+            reminderSettings = store.loadReminderSettings(),
+            themeMode = store.loadThemeMode(),
+            isFirebaseConfigured = firebase.isConfigured,
+            authUser = firebase.currentUser()
+        )
+    )
+    val uiState: StateFlow<CoithiUiState> = _uiState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<UiBannerMessage>(extraBufferCapacity = 8)
+    val messages = _messages.asSharedFlow()
+
+    private var listenerDetacher: (() -> Unit)? = null
+
+    init {
+        startClockTicker()
+        attachFirebaseIfSignedIn()
+        refreshSideEffects()
+        checkForUpdates(manual = false)
+    }
+
+    private fun startClockTicker() {
+        viewModelScope.launch {
+            while (true) {
+                delay(30_000L)
+                _uiState.update { it.copy(nowMillis = System.currentTimeMillis()) }
+                NextExamWidgetProvider.refreshAll(getApplication())
+            }
+        }
+    }
+
+    fun refreshNow() {
+        _uiState.update { it.copy(nowMillis = System.currentTimeMillis()) }
+    }
+
+    fun setScheduleFilter(filter: ScheduleFilter) {
+        _uiState.update { it.copy(scheduleFilter = filter) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        store.saveThemeMode(mode)
+        _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun setReminderSettings(settings: ReminderSettings) {
+        store.saveReminderSettings(settings)
+        _uiState.update { it.copy(reminderSettings = settings) }
+        refreshSideEffects()
+        emitMessage(if (settings.enabled) "Đã kích hoạt nhắc lịch coi thi" else "Đã tắt nhắc lịch")
+    }
+
+    fun upsertSchedule(item: ScheduleItem, isNew: Boolean) {
+        val normalizedItem = item.copy(
+            id = if (item.id.isBlank()) UUID.randomUUID().toString() else item.id,
+            examDateMillis = ScheduleCalculator.normalizeDateToLocalMidnight(item.examDateMillis)
+        )
+        val updatedList = if (isNew) {
+            listOf(normalizedItem) + _uiState.value.schedules
+        } else {
+            _uiState.value.schedules.map { if (it.id == normalizedItem.id) normalizedItem else it }
+        }
+        persistLocalSchedules(updatedList)
+        emitMessage(if (isNew) "Đã thêm mới lịch thi thành công" else "Đã cập nhật lịch thi thành công")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch {
+                firebase.upsertSchedule(uid, normalizedItem, isNew)
+                    .onFailure { emitMessage("Lưu cục bộ OK; lỗi đồng bộ Cloud: ${it.localizedMessage}") }
+            }
+        }
+    }
+
+    fun deleteSchedule(schedule: ScheduleItem) {
+        val updated = _uiState.value.schedules.filterNot { it.id == schedule.id }
+        persistLocalSchedules(updated)
+        _messages.tryEmit(UiBannerMessage("Đã xóa lịch thi: ${schedule.subject}", undoSchedule = schedule))
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch {
+                firebase.deleteSchedules(uid, listOf(schedule.id))
+            }
+        }
+    }
+
+    fun restoreDeletedSchedule(schedule: ScheduleItem) {
+        upsertSchedule(schedule, isNew = true)
+    }
+
+    fun deleteUpcomingByMonths(monthKeys: Set<String>) {
+        if (monthKeys.isEmpty()) return
+        val state = _uiState.value
+        val timeMap = ScheduleCalculator.activeTimeMap(state.schoolSettings)
+        val now = System.currentTimeMillis()
+        val toDeleteIds = state.schedules.filter { s ->
+            ScheduleCalculator.endDateTimeMillis(s, timeMap) >= now &&
+                ScheduleCalculator.monthKey(s.examDateMillis) in monthKeys
+        }.map { it.id }
+
+        if (toDeleteIds.isEmpty()) {
+            emitMessage("Không tìm thấy dữ liệu hợp lệ để xóa")
+            return
+        }
+
+        val idSet = toDeleteIds.toSet()
+        persistLocalSchedules(state.schedules.filterNot { it.id in idSet })
+        emitMessage("Đã xóa ${toDeleteIds.size} lịch thi sắp tới")
+
+        val uid = state.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch {
+                firebase.deleteSchedules(uid, toDeleteIds)
+            }
+        }
+    }
+
+    fun deleteAllByMonths(monthKeys: Set<String>) {
+        if (monthKeys.isEmpty()) return
+        val state = _uiState.value
+        val toDeleteIds = state.schedules.filter { s ->
+            ScheduleCalculator.monthKey(s.examDateMillis) in monthKeys
+        }.map { it.id }
+        if (toDeleteIds.isEmpty()) return
+        val idSet = toDeleteIds.toSet()
+        persistLocalSchedules(state.schedules.filterNot { it.id in idSet })
+        emitMessage("Đã dọn dẹp thành công ${toDeleteIds.size} lịch thi cũ")
+
+        val uid = state.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch { firebase.deleteSchedules(uid, toDeleteIds) }
+        }
+    }
+
+    fun deleteAllSchedules() {
+        val ids = _uiState.value.schedules.map { it.id }
+        persistLocalSchedules(emptyList())
+        emitMessage("Đã xóa sạch toàn bộ lịch coi thi khỏi hệ thống")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured && ids.isNotEmpty()) {
+            viewModelScope.launch { firebase.deleteSchedules(uid, ids) }
+        }
+    }
+
+    fun saveSchoolSettings(settings: SchoolSettings) {
+        store.saveSchoolSettings(settings)
+        _uiState.update { it.copy(schoolSettings = settings) }
+        refreshSideEffects()
+        emitMessage("Đã lưu cấu hình giờ học thành công")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch { firebase.saveSchoolSettings(uid, settings) }
+        }
+    }
+
+    fun saveIncomeSettings(settings: IncomeSettings) {
+        store.saveIncomeSettings(settings)
+        _uiState.update { it.copy(incomeSettings = settings) }
+        emitMessage("Đã lưu cấu hình đơn giá thành công")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch { firebase.saveIncomeSettings(uid, settings) }
+        }
+    }
+
+    fun parseExcelImport(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
+                        XlsxHelper.parseSchedulesFromXlsx(stream)
+                    } ?: error("Không đọc được file đã chọn")
+                }
+            }
+            result.onSuccess { items ->
+                if (items.isEmpty()) {
+                    emitMessage("Không tìm thấy dữ liệu hợp lệ trong file Excel")
+                } else {
+                    _uiState.update { it.copy(pendingExcelImport = items) }
+                }
+            }.onFailure { err ->
+                emitMessage(err.localizedMessage ?: "Lỗi phân tích file Excel (.xlsx)")
+            }
+        }
+    }
+
+    fun dismissExcelImportPreview() {
+        _uiState.update { it.copy(pendingExcelImport = null) }
+    }
+
+    fun confirmExcelImport() {
+        val candidates = _uiState.value.pendingExcelImport ?: return
+        val existing = _uiState.value.schedules
+        val toAdd = candidates.filter { cand ->
+            existing.none { ex ->
+                ex.subject.equals(cand.subject, ignoreCase = true) &&
+                    ScheduleCalculator.normalizeDateToLocalMidnight(ex.examDateMillis) ==
+                    ScheduleCalculator.normalizeDateToLocalMidnight(cand.examDateMillis) &&
+                    ex.startPeriod == cand.startPeriod
+            }
+        }
+        _uiState.update { it.copy(pendingExcelImport = null) }
+
+        if (toAdd.isEmpty()) {
+            emitMessage("Không có dữ liệu mới để thêm")
+            return
+        }
+
+        persistLocalSchedules(toAdd + existing)
+        emitMessage("Đã nạp ${toAdd.size} lịch coi thi mới")
+
+        val uid = _uiState.value.authUser?.uid
+        if (uid != null && firebase.isConfigured) {
+            viewModelScope.launch { firebase.batchAddSchedules(uid, toAdd) }
+        }
+    }
+
+    fun exportExcelAndShare() {
+        val schedules = _uiState.value.schedules
+        if (schedules.isEmpty()) {
+            emitMessage("Không có dữ liệu để xuất")
+            return
+        }
+        viewModelScope.launch {
+            val fileResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+                    val file = File(dir, "lich_coi_thi_sotay.xlsx")
+                    FileOutputStream(file).use { out ->
+                        XlsxHelper.writeSchedulesToXlsx(schedules, out)
+                    }
+                    file
+                }
+            }
+            fileResult.onSuccess { file ->
+                shareCacheFile(
+                    file = file,
+                    mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    title = "Xuất file Excel lịch coi thi"
+                )
+            }.onFailure {
+                emitMessage("Lỗi khi xuất file Excel: ${it.localizedMessage}")
+            }
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        val state = _uiState.value
+        val json = BackupAndExportHelper.exportBackupJson(
+            schedules = state.schedules,
+            schoolSettings = state.schoolSettings,
+            incomeSettings = state.incomeSettings
+        )
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("Không ghi được file sao lưu")
+                }
+            }
+            res.onSuccess { emitMessage("Đã tải file sao lưu thành công!") }
+                .onFailure { emitMessage("Lỗi khi tạo file sao lưu: ${it.localizedMessage}") }
+        }
+    }
+
+    fun restoreBackupFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader().readText()
+                    } ?: error("Không đọc được file JSON")
+                    BackupAndExportHelper.parseBackupJson(text)
+                        ?: error("File JSON không chứa danh sách lịch thi hợp lệ")
+                }
+            }
+            parsed.onSuccess { backup ->
+                persistLocalSchedules(backup.schedules)
+                backup.schoolSettings?.let {
+                    store.saveSchoolSettings(it)
+                    _uiState.update { st -> st.copy(schoolSettings = it) }
+                }
+                backup.incomeSettings?.let {
+                    store.saveIncomeSettings(it)
+                    _uiState.update { st -> st.copy(incomeSettings = it) }
+                }
+                refreshSideEffects()
+                emitMessage("Khôi phục thành công ${backup.schedules.size} lịch thi!")
+
+                val uid = _uiState.value.authUser?.uid
+                if (uid != null && firebase.isConfigured) {
+                    firebase.replaceAllFromBackup(
+                        uid = uid,
+                        schedules = backup.schedules,
+                        schoolSettings = backup.schoolSettings,
+                        incomeSettings = backup.incomeSettings
+                    )
+                }
+            }.onFailure {
+                emitMessage(it.localizedMessage ?: "File JSON không hợp lệ")
+            }
+        }
+    }
+
+    fun shareIcsForSchedules(schedules: List<ScheduleItem>, fileName: String) {
+        if (schedules.isEmpty()) {
+            emitMessage("Không có dữ liệu trong thời gian này")
+            return
+        }
+        val timeMap = ScheduleCalculator.activeTimeMap(_uiState.value.schoolSettings)
+        viewModelScope.launch {
+            val fileRes = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+                    val file = File(dir, fileName)
+                    file.writeText(BackupAndExportHelper.generateIcsContent(schedules, timeMap), Charsets.UTF_8)
+                    file
+                }
+            }
+            fileRes.onSuccess { file ->
+                shareCacheFile(file, "text/calendar", "Đồng bộ Lịch (.ics)")
+            }.onFailure {
+                emitMessage("Lỗi tạo file .ICS")
+            }
+        }
+    }
+
+    fun exportIncomePdfAndShare(selectedMonthKey: String, showDates: Boolean) {
+        val state = _uiState.value
+        val summary = ScheduleCalculator.computeIncomeSummary(
+            schedules = state.schedules,
+            selectedMonthKey = selectedMonthKey,
+            settings = state.incomeSettings
+        )
+        if (summary.breakdown.isEmpty()) {
+            emitMessage("Không có dữ liệu để xuất báo cáo")
+            return
+        }
+        val periodLabel = if (selectedMonthKey == "all") "Tất cả thời gian" else ScheduleCalculator.formatMonthLabel(selectedMonthKey)
+        val userName = state.authUser?.displayName ?: "Giảng viên"
+        val userEmail = state.authUser?.email.orEmpty()
+
+        viewModelScope.launch {
+            val fileRes = withContext(Dispatchers.IO) {
+                runCatching {
+                    PdfReportExporter.exportIncomePdf(
+                        context = getApplication(),
+                        userName = userName,
+                        userEmail = userEmail,
+                        periodLabel = periodLabel,
+                        showDates = showDates,
+                        summary = summary
+                    )
+                }
+            }
+            fileRes.onSuccess { file ->
+                shareCacheFile(file, "application/pdf", "Báo cáo thu nhập PDF")
+            }.onFailure {
+                emitMessage("Lỗi xuất báo cáo PDF: ${it.localizedMessage}")
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        if (_uiState.value.checkingUpdate) return
+        _uiState.update { it.copy(checkingUpdate = true) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                GitHubUpdateChecker.checkLatestRelease(
+                    context = getApplication(),
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                    manual = manual
+                )
+            }
+            _uiState.update { it.copy(checkingUpdate = false) }
+            when (res) {
+                is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
+                    _uiState.update { it.copy(availableUpdate = res.release) }
+                }
+                is GitHubUpdateChecker.CheckResult.UpToDate -> {
+                    if (manual) emitMessage("Bạn đang dùng phiên bản mới nhất (${BuildConfig.VERSION_NAME})")
+                }
+                is GitHubUpdateChecker.CheckResult.Error -> {
+                    if (manual) emitMessage("Kiểm tra cập nhật: ${res.reason}")
+                }
+                GitHubUpdateChecker.CheckResult.SkippedOrThrottled -> Unit
+            }
+        }
+    }
+
+    fun dismissUpdateDialog(skipTag: Boolean) {
+        val tag = _uiState.value.availableUpdate?.tagName
+        if (skipTag && !tag.isNullOrBlank()) {
+            GitHubUpdateChecker.markTagSkipped(getApplication(), tag)
+        }
+        _uiState.update { it.copy(availableUpdate = null) }
+    }
+
+    fun getGoogleWebClientId(): String? = firebase.getDefaultWebClientId()
+
+    fun signInWithGoogleToken(idToken: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncing = true) }
+            firebase.signInWithGoogleIdToken(idToken)
+                .onSuccess { user ->
+                    _uiState.update { it.copy(authUser = user, isSyncing = false) }
+                    attachFirebaseIfSignedIn()
+                    emitMessage("Chào mừng trở lại, ${user.displayName}")
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isSyncing = false) }
+                    emitMessage("Đăng nhập thất bại: ${err.localizedMessage}")
+                }
+        }
+    }
+
+    fun signOut() {
+        listenerDetacher?.invoke()
+        listenerDetacher = null
+        firebase.signOut()
+        _uiState.update { it.copy(authUser = null, isSyncing = false) }
+        emitMessage("Đã đăng xuất khỏi tài khoản")
+    }
+
+    private fun attachFirebaseIfSignedIn() {
+        val uid = _uiState.value.authUser?.uid ?: return
+        if (!firebase.isConfigured) return
+        listenerDetacher?.invoke()
+        _uiState.update { it.copy(isSyncing = true) }
+        listenerDetacher = firebase.listenUserData(
+            uid = uid,
+            onSchedules = { cloudSchedules ->
+                persistLocalSchedules(cloudSchedules)
+                _uiState.update { it.copy(isSyncing = false) }
+            },
+            onSchoolSettings = { school ->
+                store.saveSchoolSettings(school)
+                _uiState.update { it.copy(schoolSettings = school) }
+                refreshSideEffects()
+            },
+            onIncomeSettings = { income ->
+                store.saveIncomeSettings(income)
+                _uiState.update { it.copy(incomeSettings = income) }
+            },
+            onError = { err ->
+                _uiState.update { it.copy(isSyncing = false) }
+                emitMessage(err)
+            }
+        )
+    }
+
+    private fun persistLocalSchedules(list: List<ScheduleItem>) {
+        store.saveSchedules(list)
+        _uiState.update { it.copy(schedules = list) }
+        refreshSideEffects()
+    }
+
+    private fun refreshSideEffects() {
+        val app = getApplication<Application>()
+        val state = _uiState.value
+        val timeMap = ScheduleCalculator.activeTimeMap(state.schoolSettings)
+        ExamReminderScheduler.rescheduleAll(app, state.schedules, timeMap, state.reminderSettings)
+        NextExamWidgetProvider.refreshAll(app)
+    }
+
+    private fun shareCacheFile(file: File, mimeType: String, title: String) {
+        val app = getApplication<Application>()
+        val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent(Intent.createChooser(intent, title)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(chooser)
+    }
+
+    private fun emitMessage(msg: String) {
+        _messages.tryEmit(UiBannerMessage(msg))
+    }
+
+    override fun onCleared() {
+        listenerDetacher?.invoke()
+        super.onCleared()
+    }
+
+    fun subjectSuggestions(): List<String> {
+        val set = linkedSetOf<String>()
+        set.addAll(TkbDefaults.defaultSubjects)
+        _uiState.value.schedules.forEach { set.add(it.subject) }
+        return set.toList()
+    }
+
+    fun prioritySubjectSuggestions(): List<String> {
+        return _uiState.value.schedules
+            .filter { it.isPriority }
+            .map { it.subject }
+            .distinct()
+    }
+
+    fun activeTimeMap(): Map<Int, PeriodTimeSlot> =
+        ScheduleCalculator.activeTimeMap(_uiState.value.schoolSettings)
+}

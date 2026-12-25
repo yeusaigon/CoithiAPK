@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +47,7 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
     val logoScale = remember { Animatable(if (reduceMotion) 1f else 0.9f) }
     val contentAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val barProgress = remember { Animatable(if (reduceMotion) 1f else 0.15f) }
 
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
@@ -54,7 +56,8 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
         } else {
             contentAlpha.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
             logoScale.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
-            delay(420L)
+            barProgress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            delay(360L)
             contentAlpha.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
             onFinished()
         }
@@ -63,7 +66,15 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        semantic.brandAzure.copy(alpha = if (semantic.isDark) 0.12f else 0.08f),
+                        MaterialTheme.colorScheme.surface,
+                        semantic.brandAmber.copy(alpha = if (semantic.isDark) 0.08f else 0.05f)
+                    )
+                )
+            )
             .alpha(contentAlpha.value),
         contentAlignment = Alignment.Center
     ) {
@@ -73,11 +84,11 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
             modifier = Modifier.scale(logoScale.value)
         ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 color = Color.White,
                 tonalElevation = 2.dp,
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(width = 136.dp, height = 88.dp)
+                shadowElevation = 8.dp,
+                modifier = Modifier.size(width = 144.dp, height = 92.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.coithi_mark),
@@ -101,16 +112,16 @@ fun CoithiSplashOverlay(onFinished: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Row(
                 modifier = Modifier
-                    .width(72.dp)
-                    .height(4.dp)
+                    .width((96f * barProgress.value).dp)
+                    .height(5.dp)
                     .clip(RoundedCornerShape(99.dp))
             ) {
-                Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAzure))
-                Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandCrimson))
-                Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAmber))
+                Box(modifier = Modifier.weight(1f).height(5.dp).background(semantic.brandAzure))
+                Box(modifier = Modifier.weight(1f).height(5.dp).background(semantic.brandCrimson))
+                Box(modifier = Modifier.weight(1f).height(5.dp).background(semantic.brandAmber))
             }
         }
     }

@@ -1,5 +1,12 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.2.2 (`versionCode 5` — 2026-12-25)
+- **Kiểm tra thông báo nhắc lịch:**
+  - Bổ sung nút **"Gửi thông báo thử ngay"** trong *Cài đặt → Nhắc lịch trước giờ thi*, tự kiểm tra quyền thông báo Android 13+, hiển thị sẵn lịch thi kế tiếp (hoặc ca mẫu) và sửa icon thông báo vector đơn sắc chuẩn Android (`ic_notification_coithi.xml`).
+  - Thông báo nhắc lịch hiển thị kèm ghi chú phòng thi trên màn hình khóa và tránh trùng `PendingIntent`.
+- **Tăng cường hiệu ứng & màu sắc nhận diện thương hiệu:**
+  - Thêm dải màu nhận diện **T·H·i** (`#007EF6` · `#E04038` · `#F8B000`) dưới thanh tiêu đề, hiệu ứng mở rộng trên Splash Screen, chấm nhấp nháy trực tiếp trên thẻ *Lịch thi sắp tới*, và dải màu phân loại ở cạnh trái từng thẻ lịch thi (*Xanh* thường, *Vàng hổ phách* ưu tiên, *Đỏ* cuối tuần).
+
 ## v1.2.1 (`versionCode 4` — 2026-12-25)
 - **Nhận diện thương hiệu Coi Thi & Tối ưu đa màn hình:**
   - Nghiên cứu và đồng bộ bảng màu thương hiệu trực tiếp từ logo **THi** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) kết hợp nền **Academic Navy (`#002147`)**, đặt làm giao diện mặc định (tùy chọn *Màu theo hình nền* vẫn bật được trong *Cài đặt*).

@@ -16,6 +16,7 @@ import vn.personal.coithi.data.ScheduleItem
 import vn.personal.coithi.data.SchoolSettings
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.data.XlsxHelper
+import vn.personal.coithi.reminder.ExamReminderScheduler
 import vn.personal.coithi.ui.theme.ScreenWidthTier
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -203,5 +204,22 @@ class CoithiCoreTest {
         assertEquals(ScreenWidthTier.MEDIUM, ScreenWidthTier.fromWidth(839.dp))
         assertEquals(ScreenWidthTier.EXPANDED, ScreenWidthTier.fromWidth(840.dp))
         assertEquals(ScreenWidthTier.EXPANDED, ScreenWidthTier.fromWidth(1200.dp))
+    }
+
+    @Test
+    fun reminderTrigger_computesBeforeMinutesAndEveningBefore() {
+        val examDay = dateAtMidnight(2026, 12, 26)
+        val item = ScheduleItem(
+            id = "rem1",
+            subject = "Giải tích 1",
+            examDateMillis = examDay,
+            startPeriod = 1, // 06:30
+            endPeriod = 2
+        )
+        val trigger60 = ExamReminderScheduler.computeTriggerMillis(item, TkbDefaults.iuhTimeMap, 60)
+        assertEquals(timeOn(2026, 12, 26, 5, 30), trigger60)
+
+        val triggerEveningBefore = ExamReminderScheduler.computeTriggerMillis(item, TkbDefaults.iuhTimeMap, -1)
+        assertEquals(timeOn(2026, 12, 25, 20, 0), triggerEveningBefore)
     }
 }

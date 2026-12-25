@@ -2,12 +2,19 @@ package vn.personal.coithi.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +89,7 @@ import vn.personal.coithi.data.ScheduleItem
 import vn.personal.coithi.ui.CoithiUiState
 import vn.personal.coithi.ui.theme.LocalSemanticTokens
 import vn.personal.coithi.ui.theme.ScreenWidthTier
+import vn.personal.coithi.ui.theme.isReduceMotionEnabled
 import java.util.Calendar
 
 @Composable
@@ -515,15 +524,33 @@ private fun HeroCountdownSection(
     timeMap: Map<Int, PeriodTimeSlot>,
     semantic: vn.personal.coithi.ui.theme.SemanticTokens
 ) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
+    val pulseAlpha = if (reduceMotion) {
+        1f
+    } else {
+        val transition = rememberInfiniteTransition(label = "hero_live_dot")
+        val anim by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_alpha"
+        )
+        anim
+    }
+
     if (nextUpcoming != null) {
         val heroColors = when (countdown.urgency) {
             CountdownUrgency.ONGOING -> listOf(Color(0xFF7F1D1D), semantic.brandCrimson, semantic.brandAmber)
             CountdownUrgency.URGENT -> listOf(Color(0xFF92400E), semantic.warning, semantic.brandAmber)
-            CountdownUrgency.NORMAL -> listOf(semantic.navyHeroStart, semantic.navyHeroEnd)
+            CountdownUrgency.NORMAL -> listOf(semantic.navyHeroStart, Color(0xFF00326B), semantic.brandAzure)
         }
         Surface(
             shape = RoundedCornerShape(24.dp),
-            shadowElevation = 3.dp,
+            shadowElevation = 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
@@ -552,19 +579,37 @@ private fun HeroCountdownSection(
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = semantic.heroAccentText.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.4f))
+                            border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.45f))
                         ) {
-                            Text(
-                                text = "LỊCH THI SẮP TỚI",
-                                color = semantic.heroAccentText,
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 0.8.sp,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .alpha(pulseAlpha)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when (countdown.urgency) {
+                                                CountdownUrgency.ONGOING -> semantic.brandCrimson
+                                                CountdownUrgency.URGENT -> semantic.heroAccentText
+                                                CountdownUrgency.NORMAL -> semantic.brandAmber
+                                            }
+                                        )
+                                )
+                                Text(
+                                    text = "LỊCH THI SẮP TỚI",
+                                    color = semantic.heroAccentText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
                         }
                         Text(
                             text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
-                            color = Color.White.copy(alpha = 0.86f),
+                            color = Color.White.copy(alpha = 0.9f),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -595,8 +640,8 @@ private fun HeroCountdownSection(
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                        color = Color.White.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -629,37 +674,61 @@ private fun HeroCountdownSection(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(22.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                modifier = Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            MaterialTheme.colorScheme.surfaceContainerLow
                         )
-                    }
+                    )
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAzure))
+                    Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandCrimson))
+                    Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAmber))
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Không có lịch thi sắp tới",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Thêm lịch mới để bắt đầu đếm ngược.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(22.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Không có lịch thi sắp tới",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Thêm lịch mới để bắt đầu đếm ngược.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -680,7 +749,9 @@ private fun MonthlyStatsSummaryCard(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -925,8 +996,14 @@ private fun ScheduleItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val semantic = LocalSemanticTokens.current
     val (dayNum, dowLabel, isWeekend) = remember(schedule.examDateMillis) {
         ScheduleCalculator.dayBadge(schedule.examDateMillis)
+    }
+    val accentBarColor = when {
+        schedule.isPriority -> semantic.brandAmber
+        isWeekend -> semantic.brandCrimson
+        else -> semantic.brandAzure
     }
     val badgeBg = when {
         schedule.isPriority -> MaterialTheme.colorScheme.tertiaryContainer
@@ -944,18 +1021,35 @@ private fun ScheduleItemCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             1.dp,
-            if (schedule.isPriority) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+            if (schedule.isPriority) semantic.brandAmber.copy(alpha = 0.5f)
             else MaterialTheme.colorScheme.outlineVariant
         ),
         tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(accentBarColor)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 // Day badge
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -1099,6 +1193,7 @@ private fun ScheduleItemCard(
                     }
                 }
             }
+        }
         }
     }
 }

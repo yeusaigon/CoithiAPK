@@ -1,15 +1,12 @@
 package vn.personal.coithi.reminder
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import vn.personal.coithi.MainActivity
 import vn.personal.coithi.R
 import vn.personal.coithi.data.LocalScheduleStore
@@ -30,17 +27,11 @@ class ExamReminderReceiver : BroadcastReceiver() {
         val subject = intent.getStringExtra(ExamReminderScheduler.EXTRA_SUBJECT).orEmpty()
         if (subject.isBlank()) return
         val timeText = intent.getStringExtra(ExamReminderScheduler.EXTRA_TIME_TEXT).orEmpty()
+        val note = intent.getStringExtra(ExamReminderScheduler.EXTRA_NOTE).orEmpty()
         val id = intent.getStringExtra(ExamReminderScheduler.EXTRA_SCHEDULE_ID).orEmpty()
 
         ExamReminderScheduler.ensureChannel(context)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
+        if (!ExamReminderScheduler.hasNotificationPermission(context)) return
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -52,19 +43,24 @@ class ExamReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val detailLine = buildString {
+            append(timeText.ifBlank { "Sắp đến giờ coi thi" })
+            if (note.isNotBlank()) append(" • $note")
+        }
+        val bigText = "$detailLine\nKiểm tra lại phòng thi trên OneUni trước khi vào phòng."
+
         val notification = NotificationCompat.Builder(context, ExamReminderScheduler.CHANNEL_ID)
-            .setSmallIcon(R.drawable.splash_logo_icon)
+            .setSmallIcon(R.drawable.ic_notification_coithi)
+            .setColor(0xFF0B63D6.toInt())
             .setContentTitle("Sắp đến giờ coi thi: $subject")
-            .setContentText(timeText.ifBlank { "Kiểm tra lại phòng thi trên OneUni trước khi vào phòng." })
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText("$timeText\nKiểm tra lại phòng thi trên OneUni trước khi vào phòng.")
-            )
+            .setContentText(detailLine)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(contentPi)
             .build()
 
+        @SuppressLint("MissingPermission")
         NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
     }
 }

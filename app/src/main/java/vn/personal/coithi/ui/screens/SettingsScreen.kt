@@ -43,6 +43,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -93,6 +94,7 @@ fun SettingsScreen(
     onSignOutClick: () -> Unit,
     onReminderToggle: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
+    onTestNotificationClick: () -> Unit,
     onSaveSchoolSettings: (SchoolSettings) -> Unit,
     onBackupJsonClick: () -> Unit,
     onRestoreJsonClick: () -> Unit,
@@ -272,6 +274,23 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            FilledTonalButton(
+                onClick = onTestNotificationClick,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+            ) {
+                Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Gửi thông báo thử ngay", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

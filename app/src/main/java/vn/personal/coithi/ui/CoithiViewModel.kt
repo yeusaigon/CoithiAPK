@@ -35,6 +35,7 @@ import vn.personal.coithi.data.ThemeMode
 import vn.personal.coithi.data.TkbDefaults
 import vn.personal.coithi.data.XlsxHelper
 import vn.personal.coithi.reminder.ExamReminderScheduler
+import vn.personal.coithi.reminder.NotificationTestResult
 import vn.personal.coithi.widget.NextExamWidgetProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -162,6 +163,19 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(reminderSettings = settings) }
         refreshSideEffects()
         emitMessage(if (settings.enabled) "Đã bật nhắc lịch coi thi" else "Đã tắt nhắc lịch")
+    }
+
+    fun sendTestNotification(): NotificationTestResult {
+        val state = _uiState.value
+        val timeMap = ScheduleCalculator.activeTimeMap(state.schoolSettings)
+        val next = ScheduleCalculator.upcomingSchedules(state.schedules, System.currentTimeMillis(), timeMap).firstOrNull()
+        val result = ExamReminderScheduler.sendTestNotification(getApplication(), next, timeMap)
+        when (result) {
+            NotificationTestResult.SENT -> emitMessage("Đã gửi thông báo thử nghiệm lên thanh trạng thái")
+            NotificationTestResult.SYSTEM_DISABLED -> emitMessage("Thông báo của ứng dụng đang bị tắt trong Cài đặt máy")
+            NotificationTestResult.PERMISSION_REQUIRED -> Unit
+        }
+        return result
     }
 
     fun upsertSchedule(item: ScheduleItem, isNew: Boolean) {

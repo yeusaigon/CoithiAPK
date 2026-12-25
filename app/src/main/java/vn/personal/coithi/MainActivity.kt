@@ -21,6 +21,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +121,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 import vn.personal.coithi.data.ScheduleItem
+import vn.personal.coithi.reminder.NotificationTestResult
 import vn.personal.coithi.ui.CoithiViewModel
 import vn.personal.coithi.ui.MainTab
 import vn.personal.coithi.ui.screens.CoithiSplashOverlay
@@ -194,10 +196,22 @@ class MainActivity : ComponentActivity() {
                 if (uri != null) viewModel.restoreBackupFromUri(uri)
             }
 
+            var pendingTestNotificationAfterPerm by remember { mutableStateOf(false) }
             val notificationPermLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { granted ->
-                viewModel.setReminderSettings(state.reminderSettings.copy(enabled = granted))
+                if (pendingTestNotificationAfterPerm) {
+                    pendingTestNotificationAfterPerm = false
+                    if (granted) {
+                        viewModel.sendTestNotification()
+                    } else {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Cần cấp quyền Thông báo để kiểm tra nhắc lịch.")
+                        }
+                    }
+                } else {
+                    viewModel.setReminderSettings(state.reminderSettings.copy(enabled = granted))
+                }
             }
 
             fun openExcelPicker() {
@@ -294,179 +308,193 @@ class MainActivity : ComponentActivity() {
                                     containerColor = MaterialTheme.colorScheme.surface,
                                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                                     topBar = {
-                                        TopAppBar(
-                                            colors = TopAppBarDefaults.topAppBarColors(
-                                                containerColor = MaterialTheme.colorScheme.surface,
-                                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                                            ),
-                                            title = {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                                ) {
-                                                    if (activeTab == MainTab.DASHBOARD) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(12.dp),
-                                                            color = Color.White,
-                                                            shadowElevation = 2.dp,
-                                                            modifier = Modifier.size(width = 56.dp, height = 38.dp)
-                                                        ) {
-                                                            Image(
-                                                                painter = painterResource(id = R.drawable.coithi_mark),
-                                                                contentDescription = null,
-                                                                contentScale = ContentScale.Fit,
-                                                                modifier = Modifier
-                                                                    .fillMaxSize()
-                                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = activeTab.title,
-                                                        style = MaterialTheme.typography.titleLarge,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            },
-                                            actions = {
-                                                val synced = state.isFirebaseConfigured && state.authUser != null
-                                                val syncLabel = when {
-                                                    !state.isFirebaseConfigured -> "Trên máy"
-                                                    state.authUser == null -> "Đăng nhập"
-                                                    state.isSyncing -> "Đang tải"
-                                                    else -> "Cloud"
-                                                }
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier
-                                                        .defaultMinSize(minHeight = 48.dp)
-                                                        .clip(RoundedCornerShape(50))
-                                                        .clickable {
-                                                            if (state.isFirebaseConfigured && state.authUser == null) {
-                                                                triggerGoogleSignIn()
-                                                            } else {
-                                                                activeTab = MainTab.SETTINGS
-                                                            }
-                                                        }
-                                                        .padding(horizontal = 4.dp)
-                                                ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(50),
-                                                        color = if (synced) semantic.successContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                                        Column(
+                                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                                        ) {
+                                            TopAppBar(
+                                                colors = TopAppBarDefaults.topAppBarColors(
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                                                ),
+                                                title = {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                                     ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = if (synced) Icons.Outlined.CloudQueue else Icons.Outlined.CloudOff,
-                                                                contentDescription = null,
-                                                                tint = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                            Text(
-                                                                text = syncLabel,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                IconButton(onClick = { showFaqDialog = true }) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                                        contentDescription = "Hướng dẫn & Lưu ý"
-                                                    )
-                                                }
-
-                                                when (activeTab) {
-                                                    MainTab.DASHBOARD -> {
-                                                        Box {
-                                                            IconButton(onClick = { showToolsMenu = true }) {
-                                                                Icon(
-                                                                    imageVector = Icons.Outlined.MoreVert,
-                                                                    contentDescription = "Tiện ích lịch thi"
-                                                                )
-                                                            }
-                                                            DropdownMenu(
-                                                                expanded = showToolsMenu,
-                                                                onDismissRequest = { showToolsMenu = false }
+                                                        if (activeTab == MainTab.DASHBOARD) {
+                                                            Surface(
+                                                                shape = RoundedCornerShape(12.dp),
+                                                                color = Color.White,
+                                                                shadowElevation = 2.dp,
+                                                                modifier = Modifier.size(width = 56.dp, height = 38.dp)
                                                             ) {
-                                                                DropdownMenuItem(
-                                                                    text = { Text("Tạo lịch thi mới") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                                                                    onClick = {
-                                                                        showToolsMenu = false
-                                                                        editingSchedule = null
-                                                                        formOpen = true
-                                                                    }
+                                                                Image(
+                                                                    painter = painterResource(id = R.drawable.coithi_mark),
+                                                                    contentDescription = null,
+                                                                    contentScale = ContentScale.Fit,
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .padding(horizontal = 6.dp, vertical = 4.dp)
                                                                 )
-                                                                DropdownMenuItem(
-                                                                    text = { Text("Nhập từ Excel (.xlsx)") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.FileUpload, contentDescription = null) },
-                                                                    onClick = {
-                                                                        showToolsMenu = false
-                                                                        openExcelPicker()
-                                                                    }
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = activeTab.title,
+                                                            style = MaterialTheme.typography.titleLarge,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                },
+                                                actions = {
+                                                    val synced = state.isFirebaseConfigured && state.authUser != null
+                                                    val syncLabel = when {
+                                                        !state.isFirebaseConfigured -> "Trên máy"
+                                                        state.authUser == null -> "Đăng nhập"
+                                                        state.isSyncing -> "Đang tải"
+                                                        else -> "Cloud"
+                                                    }
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier
+                                                            .defaultMinSize(minHeight = 48.dp)
+                                                            .clip(RoundedCornerShape(50))
+                                                            .clickable {
+                                                                if (state.isFirebaseConfigured && state.authUser == null) {
+                                                                    triggerGoogleSignIn()
+                                                                } else {
+                                                                    activeTab = MainTab.SETTINGS
+                                                                }
+                                                            }
+                                                            .padding(horizontal = 4.dp)
+                                                    ) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(50),
+                                                            color = if (synced) semantic.successContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = if (synced) Icons.Outlined.CloudQueue else Icons.Outlined.CloudOff,
+                                                                    contentDescription = null,
+                                                                    tint = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(14.dp)
                                                                 )
-                                                                DropdownMenuItem(
-                                                                    text = { Text("Xuất file Excel (.xlsx)") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                                                                    onClick = {
-                                                                        showToolsMenu = false
-                                                                        viewModel.exportExcelAndShare()
-                                                                    }
-                                                                )
-                                                                DropdownMenuItem(
-                                                                    text = { Text("Xuất lịch (.ics)") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                                                                    onClick = {
-                                                                        showToolsMenu = false
-                                                                        showExportIcsDialog = true
-                                                                    }
-                                                                )
-                                                                HorizontalDivider()
-                                                                DropdownMenuItem(
-                                                                    text = { Text("Xóa lịch theo tháng", color = MaterialTheme.colorScheme.error) },
-                                                                    leadingIcon = {
-                                                                        Icon(
-                                                                            Icons.Outlined.DeleteOutline,
-                                                                            contentDescription = null,
-                                                                            tint = MaterialTheme.colorScheme.error
-                                                                        )
-                                                                    },
-                                                                    onClick = {
-                                                                        showToolsMenu = false
-                                                                        showDeleteUpcomingDialog = true
-                                                                    }
+                                                                Text(
+                                                                    text = syncLabel,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                                 )
                                                             }
                                                         }
                                                     }
 
-                                                    MainTab.INCOME -> {
-                                                        IconButton(onClick = { showIncomeRateSheet = true }) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.Tune,
-                                                                contentDescription = "Cấu hình đơn giá"
-                                                            )
-                                                        }
-                                                        IconButton(onClick = { viewModel.exportCurrentIncomePdf() }) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.PictureAsPdf,
-                                                                contentDescription = "Xuất báo cáo PDF",
-                                                                tint = MaterialTheme.colorScheme.primary
-                                                            )
-                                                        }
+                                                    IconButton(onClick = { showFaqDialog = true }) {
+                                                        Icon(
+                                                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                                            contentDescription = "Hướng dẫn & Lưu ý"
+                                                        )
                                                     }
 
-                                                    else -> Unit
+                                                    when (activeTab) {
+                                                        MainTab.DASHBOARD -> {
+                                                            Box {
+                                                                IconButton(onClick = { showToolsMenu = true }) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Outlined.MoreVert,
+                                                                        contentDescription = "Tiện ích lịch thi"
+                                                                    )
+                                                                }
+                                                                DropdownMenu(
+                                                                    expanded = showToolsMenu,
+                                                                    onDismissRequest = { showToolsMenu = false }
+                                                                ) {
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Tạo lịch thi mới") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            editingSchedule = null
+                                                                            formOpen = true
+                                                                        }
+                                                                    )
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Nhập từ Excel (.xlsx)") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.FileUpload, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            openExcelPicker()
+                                                                        }
+                                                                    )
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Xuất file Excel (.xlsx)") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            viewModel.exportExcelAndShare()
+                                                                        }
+                                                                    )
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Xuất lịch (.ics)") },
+                                                                        leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            showExportIcsDialog = true
+                                                                        }
+                                                                    )
+                                                                    HorizontalDivider()
+                                                                    DropdownMenuItem(
+                                                                        text = { Text("Xóa lịch theo tháng", color = MaterialTheme.colorScheme.error) },
+                                                                        leadingIcon = {
+                                                                            Icon(
+                                                                                Icons.Outlined.DeleteOutline,
+                                                                                contentDescription = null,
+                                                                                tint = MaterialTheme.colorScheme.error
+                                                                            )
+                                                                        },
+                                                                        onClick = {
+                                                                            showToolsMenu = false
+                                                                            showDeleteUpcomingDialog = true
+                                                                        }
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        MainTab.INCOME -> {
+                                                            IconButton(onClick = { showIncomeRateSheet = true }) {
+                                                                Icon(
+                                                                    imageVector = Icons.Outlined.Tune,
+                                                                    contentDescription = "Cấu hình đơn giá"
+                                                                )
+                                                            }
+                                                            IconButton(onClick = { viewModel.exportCurrentIncomePdf() }) {
+                                                                Icon(
+                                                                    imageVector = Icons.Outlined.PictureAsPdf,
+                                                                    contentDescription = "Xuất báo cáo PDF",
+                                                                    tint = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            }
+                                                        }
+
+                                                        else -> Unit
+                                                    }
                                                 }
+                                            )
+                                            // Coi Thi THi 3-color signature ribbon
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(2.5.dp)
+                                            ) {
+                                                Box(modifier = Modifier.weight(1f).fillMaxHeight().background(semantic.brandAzure))
+                                                Box(modifier = Modifier.weight(1f).fillMaxHeight().background(semantic.brandCrimson))
+                                                Box(modifier = Modifier.weight(1f).fillMaxHeight().background(semantic.brandAmber))
                                             }
-                                        )
+                                        }
                                     },
                                     bottomBar = {
                                         if (widthTier == ScreenWidthTier.COMPACT) {
@@ -505,8 +533,8 @@ class MainActivity : ComponentActivity() {
                                                     formOpen = true
                                                 },
                                                 shape = RoundedCornerShape(16.dp),
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
                                                 icon = {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Add,
@@ -616,6 +644,15 @@ class MainActivity : ComponentActivity() {
                                                         viewModel.setReminderSettings(
                                                             state.reminderSettings.copy(minutesBefore = mins)
                                                         )
+                                                    },
+                                                    onTestNotificationClick = {
+                                                        val res = viewModel.sendTestNotification()
+                                                        if (res == NotificationTestResult.PERMISSION_REQUIRED &&
+                                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                                        ) {
+                                                            pendingTestNotificationAfterPerm = true
+                                                            notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                        }
                                                     },
                                                     onSaveSchoolSettings = viewModel::saveSchoolSettings,
                                                     onBackupJsonClick = {

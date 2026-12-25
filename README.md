@@ -4,8 +4,9 @@
 
 > **Tải file cài đặt APK mới nhất:** Xem mục [Releases](https://github.com/yeusaigon/CoithiAPK/releases/latest) để tải file `.apk` đã ký sẵn (`minSdk 26` / Android 8.0+).
 
-## Tính năng chính (`v1.2.1`)
-- **Nhận diện thương hiệu Coi Thi & Material 3:** Hệ màu chuẩn đồng bộ trực tiếp từ logo **THi** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) trên nền **Academic Navy (`#002147`)**, tùy chọn bật/tắt *Màu theo hình nền* trên Android 12+, phân tầng bề mặt tonal `surfaceContainer*`, `TopAppBar`, `SingleChoiceSegmentedButtonRow`, `PrimaryTabRow`, và `ExtendedFloatingActionButton` tự thu gọn khi cuộn.
+## Tính năng chính (`v1.2.2`)
+- **Nhận diện thương hiệu Coi Thi & Material 3:** Dải màu chữ ký 3 sắc **T·H·i** (`#007EF6` Azure · `#E04038` Crimson · `#F8B000` Solar Amber) dưới `TopAppBar`, thẻ Đếm ngược gradient **Academic Navy → Azure** có chấm nhịp sống động, dải màu phân loại ở cạnh trái từng thẻ lịch thi (*Xanh* thường, *Vàng* ưu tiên, *Đỏ* cuối tuần), và tùy chọn *Màu theo hình nền* trên Android 12+.
+- **Nhắc lịch & Kiểm tra thông báo 1 chạm:** Nhắc lịch tự động (`AlarmManager`) kèm ghi chú phòng thi, sửa icon thông báo vector nền trong suốt (`ic_notification_coithi.xml`), và nút **`Gửi thông báo thử ngay`** trong *Cài đặt*.
 - **Điều hướng thích ứng (Adaptive Navigation):** `NavigationBar` 4 tab (*Lịch thi*, *Thống kê*, *Thu nhập*, *Cài đặt*) trên điện thoại (`< 600dp`), `NavigationRail` trên tablet dọc (`600–839dp`), và `PermanentNavigationDrawer` kèm bố cục Master–Detail 2 cột trên màn hình rộng (`>= 840dp`).
 - **Đồng bộ Cloud hai chiều với Web cũ:** Đăng nhập Google bằng **Credential Manager** để đồng bộ tức thì `users/{uid}/schedules`, `settings/school`, `settings/income` và hỗ trợ Offline Persistence.
 - **Lịch coi thi & Đếm ngược:** Thẻ đếm ngược 3 mức cảnh báo (`Bình thường`, `<= 2h`, `Đang diễn ra`), lọc *Tất cả / Tuần này / Tháng này*, thêm/sửa theo **Tiết (`1..16`)** hoặc **Buổi ưu tiên (`Sáng/Chiều/Tối`)**, Undo Snackbar khi xóa, xuất Google Calendar & `.ics`, hỗ trợ Predictive Back & Reduce Motion.

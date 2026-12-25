@@ -1,4 +1,4 @@
-# Coi Thi — Material Design 3 Brand Specification (`v1.2.1`)
+# Coi Thi — Material Design 3 Brand Specification (`v1.2.2`)
 
 ## 1. Brand & Visual Identity
 - **App Name:** `Coi Thi` (concise launcher, splash, and TopBar identity).

@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DocumentScanner
@@ -410,51 +409,6 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                                 actions = {
-                                                    val synced = state.isFirebaseConfigured && state.authUser != null
-                                                    val syncLabel = when {
-                                                        !state.isFirebaseConfigured -> "Trên máy"
-                                                        state.authUser == null -> "Đăng nhập"
-                                                        state.isSyncing -> "Đang tải"
-                                                        else -> "Cloud"
-                                                    }
-                                                    Box(
-                                                        contentAlignment = Alignment.Center,
-                                                        modifier = Modifier
-                                                            .defaultMinSize(minHeight = 48.dp)
-                                                            .clip(RoundedCornerShape(50))
-                                                            .clickable {
-                                                                if (state.isFirebaseConfigured && state.authUser == null) {
-                                                                    triggerGoogleSignIn()
-                                                                } else {
-                                                                    activeTab = MainTab.SETTINGS
-                                                                }
-                                                            }
-                                                            .padding(horizontal = 4.dp)
-                                                    ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(50),
-                                                            color = if (synced) semantic.successContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                                                        ) {
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = if (synced) Icons.Outlined.CloudQueue else Icons.Outlined.CloudOff,
-                                                                    contentDescription = null,
-                                                                    tint = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    modifier = Modifier.size(14.dp)
-                                                                )
-                                                                Text(
-                                                                    text = syncLabel,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = if (synced) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-
                                                     IconButton(onClick = { showFaqDialog = true }) {
                                                         Icon(
                                                             imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
@@ -659,7 +613,6 @@ class MainActivity : ComponentActivity() {
                                                     onDismissExportIcsDialog = { showExportIcsDialog = false },
                                                     onDismissDeleteUpcomingDialog = { showDeleteUpcomingDialog = false },
                                                     onSelectFilter = viewModel::setScheduleFilter,
-                                                    onSearchQueryChange = viewModel::setSearchQuery,
                                                     onOpenAddSchedule = {
                                                         editingSchedule = null
                                                         formOpen = true

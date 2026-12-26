@@ -67,7 +67,6 @@ data class CoithiUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val scheduleFilter: ScheduleFilter = ScheduleFilter.ALL,
-    val searchQuery: String = "",
     val incomeSelectedMonth: String = "all",
     val incomeShowDates: Boolean = true,
     val nowMillis: Long = System.currentTimeMillis(),
@@ -352,10 +351,6 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         if (uid != null && firebase.isConfigured) {
             viewModelScope.launch { firebase.batchAddSchedules(uid, toAdd) }
         }
-    }
-
-    fun setSearchQuery(query: String) {
-        _uiState.update { it.copy(searchQuery = query) }
     }
 
     fun updateScheduleNoteQuick(schedule: ScheduleItem, newNote: String) {

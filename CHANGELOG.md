@@ -1,5 +1,14 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.3 (`versionCode 9` — 2026-12-26)
+- **Trang chủ thông thoáng & Ưu tiên biểu tượng trực quan:**
+  - Gỡ bỏ thanh tìm kiếm và khối thống kê tháng khỏi trang chủ *Lịch thi* (giữ nguyên dữ liệu chi tiết ở tab *Thống kê*) để tối đa hóa không gian hiển thị lịch thi.
+  - Bỏ biểu tượng Cloud trên thanh tiêu đề trên cùng (trạng thái đồng bộ Cloud giữ gọn trong *Cài đặt*).
+  - Thay nhiều nhãn chữ dư thừa bằng icon minh họa: icon `Timer` thay chữ `ĐẾM NGƯỢC`, icon `MeetingRoom` thay ghim bản đồ cho phòng thi, icon `Star` cho lịch ưu tiên, icon `Layers` + số ca, icon `EditCalendar` thay chữ `G.Cal`, và 3 thẻ hành động nhanh dùng icon ở màn hình trống.
+- **Thiết kế lại hoàn toàn khu vực Cài đặt:**
+  - Tổ chức gọn thành dải trạng thái Cloud + 3 nhóm chuẩn Material 3 (*Giao diện*, *Nhắc lịch*, *Dữ liệu & Hệ thống*), bỏ 6 thẻ dày và bỏ thanh tab chuyển đổi trên đầu.
+  - Đưa *Khung giờ chuẩn* vào Bottom Sheet chỉnh sửa nhanh khi chạm; gom *Sao lưu / Phục hồi*, *Hướng dẫn*, *Kiểm tra cập nhật* và *Dọn dữ liệu* thành các hàng ngang gọn gàng, icon rõ nghĩa.
+
 ## v1.3.2 (`versionCode 8` — 2026-12-25)
 - **Tinh gọn Giao diện & Kiểm tra cập nhật (`Cài đặt`):**
   - Thiết kế lại thẻ **Giao diện** gọn và trực quan hơn: 3 thẻ chọn chế độ kèm biểu tượng (`Hệ thống` · `Sáng` · `Tối`) và 2 thẻ chọn màu (`Coi Thi` với 3 chấm màu thương hiệu **T·H·i** · `Hình nền` trên Android 12+).

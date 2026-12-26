@@ -2,12 +2,6 @@ package vn.personal.coithi.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,20 +30,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -75,6 +70,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -100,7 +100,6 @@ import vn.personal.coithi.ui.CoithiUiState
 import vn.personal.coithi.ui.theme.LocalSemanticTokens
 import vn.personal.coithi.ui.theme.ScreenWidthTier
 import vn.personal.coithi.ui.theme.isReduceMotionEnabled
-import java.util.Calendar
 
 @Composable
 fun DashboardScreen(
@@ -112,7 +111,6 @@ fun DashboardScreen(
     onDismissExportIcsDialog: () -> Unit,
     onDismissDeleteUpcomingDialog: () -> Unit,
     onSelectFilter: (ScheduleFilter) -> Unit,
-    onSearchQueryChange: (String) -> Unit,
     onOpenAddSchedule: () -> Unit,
     onOpenImportExcel: () -> Unit,
     onOpenScanOneUni: () -> Unit,
@@ -147,26 +145,13 @@ fun DashboardScreen(
     val countdown = remember(nextUpcoming, state.nowMillis, timeMap) {
         ScheduleCalculator.computeCountdown(nextUpcoming, state.nowMillis, timeMap)
     }
-    val filteredUpcoming = remember(upcomingAll, state.scheduleFilter, state.searchQuery, state.nowMillis) {
-        val byPeriod = ScheduleCalculator.filterUpcoming(upcomingAll, state.scheduleFilter, state.nowMillis)
-        ScheduleCalculator.filterSchedulesByQuery(byPeriod, state.searchQuery)
+    val filteredUpcoming = remember(upcomingAll, state.scheduleFilter, state.nowMillis) {
+        ScheduleCalculator.filterUpcoming(upcomingAll, state.scheduleFilter, state.nowMillis)
     }
     val grouped = remember(filteredUpcoming) {
         filteredUpcoming.groupBy { ScheduleCalculator.monthKey(it.examDateMillis) }
     }
 
-    val nowCal = remember(state.nowMillis) {
-        Calendar.getInstance().apply { timeInMillis = state.nowMillis }
-    }
-    val thisMonthKey = remember(state.nowMillis) { ScheduleCalculator.monthKey(state.nowMillis) }
-    val thisMonthCount = remember(state.schedules, thisMonthKey) {
-        state.schedules.count { ScheduleCalculator.monthKey(it.examDateMillis) == thisMonthKey }
-    }
-    val thisMonthPriorityCount = remember(state.schedules, thisMonthKey) {
-        state.schedules.count { ScheduleCalculator.monthKey(it.examDateMillis) == thisMonthKey && it.isPriority }
-    }
-
-    var showStatsCardBody by remember { mutableStateOf(true) }
     var deleteTarget by remember { mutableStateOf<ScheduleItem?>(null) }
     var quickRoomTarget by remember { mutableStateOf<ScheduleItem?>(null) }
 
@@ -198,16 +183,6 @@ fun DashboardScreen(
                     timeMap = timeMap,
                     semantic = semantic
                 )
-                MonthlyStatsSummaryCard(
-                    nowMonth = nowCal.get(Calendar.MONTH) + 1,
-                    nowYear = nowCal.get(Calendar.YEAR),
-                    thisMonthCount = thisMonthCount,
-                    upcomingCount = upcomingAll.size,
-                    thisMonthPriorityCount = thisMonthPriorityCount,
-                    totalCount = state.schedules.size,
-                    expanded = showStatsCardBody,
-                    onToggleExpanded = { showStatsCardBody = !showStatsCardBody }
-                )
             }
 
             Column(
@@ -220,10 +195,6 @@ fun DashboardScreen(
                     selectedFilter = state.scheduleFilter,
                     allCount = upcomingAll.size,
                     onSelectFilter = onSelectFilter
-                )
-                DashboardSearchField(
-                    query = state.searchQuery,
-                    onQueryChange = onSearchQueryChange
                 )
                 if (state.scanningOneUni) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -238,8 +209,6 @@ fun DashboardScreen(
                         item {
                             DashboardEmptyState(
                                 hasTotalSchedules = state.schedules.isNotEmpty(),
-                                hasSearchQuery = state.searchQuery.isNotBlank(),
-                                onClearSearch = { onSearchQueryChange("") },
                                 onAddSchedule = onOpenAddSchedule,
                                 onImportExcel = onOpenImportExcel,
                                 onScanOneUni = onOpenScanOneUni
@@ -297,38 +266,17 @@ fun DashboardScreen(
             }
 
             item {
-                MonthlyStatsSummaryCard(
-                    nowMonth = nowCal.get(Calendar.MONTH) + 1,
-                    nowYear = nowCal.get(Calendar.YEAR),
-                    thisMonthCount = thisMonthCount,
-                    upcomingCount = upcomingAll.size,
-                    thisMonthPriorityCount = thisMonthPriorityCount,
-                    totalCount = state.schedules.size,
-                    expanded = showStatsCardBody,
-                    onToggleExpanded = { showStatsCardBody = !showStatsCardBody }
+                FilterSegmentBar(
+                    selectedFilter = state.scheduleFilter,
+                    allCount = upcomingAll.size,
+                    onSelectFilter = onSelectFilter
                 )
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterSegmentBar(
-                        selectedFilter = state.scheduleFilter,
-                        allCount = upcomingAll.size,
-                        onSelectFilter = onSelectFilter
-                    )
-                    DashboardSearchField(
-                        query = state.searchQuery,
-                        onQueryChange = onSearchQueryChange
-                    )
-                }
             }
 
             if (filteredUpcoming.isEmpty()) {
                 item {
                     DashboardEmptyState(
                         hasTotalSchedules = state.schedules.isNotEmpty(),
-                        hasSearchQuery = state.searchQuery.isNotBlank(),
-                        onClearSearch = { onSearchQueryChange("") },
                         onAddSchedule = onOpenAddSchedule,
                         onImportExcel = onOpenImportExcel,
                         onScanOneUni = onOpenScanOneUni
@@ -740,38 +688,6 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DashboardSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text("Tìm theo môn thi, phòng thi, ngày...") },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = "Tìm kiếm",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Xóa tìm kiếm"
-                    )
-                }
-            }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
 private fun HeroCountdownSection(
     nextUpcoming: ScheduleItem?,
     countdown: CountdownState,
@@ -853,19 +769,36 @@ private fun HeroCountdownSection(
                                             }
                                         )
                                 )
+                                Icon(
+                                    imageVector = Icons.Outlined.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = semantic.heroAccentText,
+                                    modifier = Modifier.size(13.dp)
+                                )
                                 Text(
-                                    text = "LỊCH THI SẮP TỚI",
+                                    text = "Sắp tới",
                                     color = semantic.heroAccentText,
                                     style = MaterialTheme.typography.labelSmall,
-                                    letterSpacing = 0.8.sp
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-                        Text(
-                            text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
-                            color = Color.White.copy(alpha = 0.9f),
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarMonth,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
+                                color = Color.White.copy(alpha = 0.9f),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
                     }
 
                     Text(
@@ -876,24 +809,54 @@ private fun HeroCountdownSection(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = Color(0xFFDBEAFE),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        val timeLine = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap)
-                        val roomPart = nextUpcoming.note.trim().takeIf { it.isNotEmpty() }?.let { " • $it" }.orEmpty()
-                        Text(
-                            text = "$timeLine$roomPart",
-                            color = Color(0xFFDBEAFE),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFFDBEAFE),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
+                                color = Color(0xFFDBEAFE),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        val roomPart = nextUpcoming.note.trim()
+                        if (roomPart.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MeetingRoom,
+                                    contentDescription = null,
+                                    tint = semantic.heroAccentText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = roomPart,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
 
                     Surface(
@@ -909,11 +872,11 @@ private fun HeroCountdownSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "ĐẾM NGƯỢC",
-                                color = Color(0xFFDBEAFE),
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.2.sp
+                            Icon(
+                                imageVector = Icons.Outlined.Timer,
+                                contentDescription = "Đếm ngược",
+                                tint = Color(0xFFDBEAFE),
+                                modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = countdown.text,
@@ -968,7 +931,7 @@ private fun HeroCountdownSection(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Outlined.CheckCircle,
+                                Icons.Outlined.EventAvailable,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -976,112 +939,11 @@ private fun HeroCountdownSection(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Không có lịch thi sắp tới",
+                        text = "Chưa có lịch thi sắp tới",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Thêm lịch mới để bắt đầu đếm ngược.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MonthlyStatsSummaryCard(
-    nowMonth: Int,
-    nowYear: Int,
-    thisMonthCount: Int,
-    upcomingCount: Int,
-    thisMonthPriorityCount: Int,
-    totalCount: Int,
-    expanded: Boolean,
-    onToggleExpanded: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Thống kê tháng",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                TextButton(
-                    onClick = onToggleExpanded,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Text(
-                        text = if (expanded) "Thu gọn" else "Hiện lại",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Icon(
-                        imageVector = if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            if (expanded) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatTile(
-                        label = "Tháng $nowMonth/$nowYear",
-                        value = thisMonthCount.toString(),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        label = "Sắp tới",
-                        value = upcomingCount.toString(),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        label = "Ưu tiên",
-                        value = thisMonthPriorityCount.toString(),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Tổng đã lưu: $totalCount lịch",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
@@ -1096,7 +958,11 @@ private fun FilterSegmentBar(
     val filters = ScheduleFilter.entries
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         filters.forEachIndexed { index, filter ->
-            val label = if (filter == ScheduleFilter.ALL) "Tất cả ($allCount)" else filter.label
+            val label = when (filter) {
+                ScheduleFilter.ALL -> "Tất cả ($allCount)"
+                ScheduleFilter.WEEK -> "Tuần"
+                ScheduleFilter.MONTH -> "Tháng"
+            }
             SegmentedButton(
                 selected = selectedFilter == filter,
                 onClick = { onSelectFilter(filter) },
@@ -1117,8 +983,6 @@ private fun FilterSegmentBar(
 @Composable
 private fun DashboardEmptyState(
     hasTotalSchedules: Boolean,
-    hasSearchQuery: Boolean,
-    onClearSearch: () -> Unit,
     onAddSchedule: () -> Unit,
     onImportExcel: () -> Unit,
     onScanOneUni: () -> Unit
@@ -1133,8 +997,8 @@ private fun DashboardEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 20.dp, vertical = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
                 shape = CircleShape,
@@ -1150,69 +1014,55 @@ private fun DashboardEmptyState(
                 }
             }
             Text(
-                text = when {
-                    hasSearchQuery -> "Không tìm thấy kết quả phù hợp"
-                    !hasTotalSchedules -> "Chưa có lịch coi thi"
-                    else -> "Không có lịch phù hợp"
-                },
+                text = if (!hasTotalSchedules) "Chưa có lịch coi thi" else "Không có lịch trong khung này",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
-            Text(
-                text = if (hasSearchQuery) {
-                    "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm."
-                } else {
-                    "Thêm lịch thủ công, nhập Excel (.xlsx) hoặc quét ảnh OneUni."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            if (hasSearchQuery) {
-                Button(
-                    onClick = onClearSearch,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Text("Xóa tìm kiếm", style = MaterialTheme.typography.labelLarge)
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = onAddSchedule,
-                        shape = RoundedCornerShape(14.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                listOf(
+                    Triple("Thêm", Icons.Outlined.Add, onAddSchedule),
+                    Triple("Excel", Icons.Outlined.UploadFile, onImportExcel),
+                    Triple("OneUni", Icons.Outlined.DocumentScanner, onScanOneUni)
+                ).forEachIndexed { idx, (label, icon, action) ->
+                    Surface(
+                        onClick = action,
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (idx == 0) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            1.dp,
+                            if (idx == 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            else MaterialTheme.colorScheme.outlineVariant
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .defaultMinSize(minHeight = 64.dp)
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Thêm lịch", style = MaterialTheme.typography.labelLarge)
+                        Column(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (idx == 0) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (idx == 0) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    OutlinedButton(
-                        onClick = onImportExcel,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Nhập Excel", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                TextButton(
-                    onClick = onScanOneUni,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Quét ảnh lịch OneUni", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -1228,47 +1078,31 @@ private fun MonthGroupHeader(monthKey: String, count: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = ScheduleCalculator.formatMonthLabel(monthKey),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = "$count lịch",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun StatTile(
-    label: String,
-    value: String,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.78f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CalendarMonth,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = value,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = contentColor,
-                style = TextStyle(fontFeatureSettings = "tnum")
+                text = ScheduleCalculator.formatMonthLabel(monthKey),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
             )
         }
     }
@@ -1386,11 +1220,13 @@ private fun ScheduleItemCard(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
-                                Text(
-                                    text = "Ưu tiên",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                Icon(
+                                    imageVector = Icons.Filled.Star,
+                                    contentDescription = "Ưu tiên",
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        .size(13.dp)
                                 )
                             }
                         }
@@ -1406,12 +1242,12 @@ private fun ScheduleItemCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.WarningAmber,
-                                        contentDescription = null,
+                                        contentDescription = "Trùng tiết",
                                         tint = MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "Trùng tiết",
+                                        text = "Trùng",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
@@ -1422,12 +1258,23 @@ private fun ScheduleItemCard(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
-                                Text(
-                                    text = "Ca ${insight!!.shiftIndex}/${insight.sameDayCount}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Layers,
+                                        contentDescription = "Số ca trong ngày",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "${insight!!.shiftIndex}/${insight.sameDayCount}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                     }
@@ -1449,11 +1296,24 @@ private fun ScheduleItemCard(
                     }
 
                     if (insight?.hasConflict == true && !insight.conflictSubject.isNullOrBlank()) {
-                        Text(
-                            text = "Trùng giờ với: ${insight.conflictSubject}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = insight.conflictSubject,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     // 1-tap Room / Note Quick Action (>= 48dp touch target)
@@ -1476,14 +1336,14 @@ private fun ScheduleItemCard(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
-                                    contentDescription = null,
+                                    imageVector = Icons.Outlined.MeetingRoom,
+                                    contentDescription = "Phòng thi",
                                     tint = if (schedule.note.isNotBlank()) MaterialTheme.colorScheme.onSecondaryContainer
                                     else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = schedule.note.ifBlank { "+ Thêm phòng thi" },
+                                    text = schedule.note.ifBlank { "+ Phòng thi" },
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = if (schedule.note.isBlank()) FontWeight.Bold else FontWeight.Medium,
                                     fontStyle = if (schedule.note.isNotBlank()) FontStyle.Italic else FontStyle.Normal,
@@ -1504,27 +1364,19 @@ private fun ScheduleItemCard(
                 color = MaterialTheme.colorScheme.outlineVariant
             )
 
-            // 48dp minimum touch targets for all card actions
+            // 48dp minimum touch targets for all icon card actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    TextButton(
-                        onClick = onAddGoogleCalendar,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onAddGoogleCalendar) {
                         Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            imageVector = Icons.Outlined.EditCalendar,
+                            contentDescription = "Thêm vào Google Calendar",
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("G.Cal", style = MaterialTheme.typography.labelLarge)
                     }
                     IconButton(onClick = onExportSingleIcs) {
                         Icon(

@@ -1,5 +1,10 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.4 (`versionCode 10` — 2026-12-26)
+- **Thẻ Tác giả & Cập nhật tinh gọn (`SettingsScreen`):**
+  - Thiết kế chuyên nghiệp, tối giản chỉ gồm: logo & tên phần mềm (**Coi Thi**), tên tác giả (**Phan Minh Trí**), số phiên bản (`BuildConfig.VERSION_NAME`), ngày cập nhật (`BuildConfig.BUILD_DATE`) và nút **Cập nhật**.
+  - Tự động kiểm tra phiên bản mới từ GitHub Releases ngay khi mở màn hình *Cài đặt*; khi có bản mới, nút tự chuyển thành **`Cập nhật <tag>`** và mở hộp thoại tải về trực tiếp.
+
 ## v1.3.3 (`versionCode 9` — 2026-12-26)
 - **Trang chủ thông thoáng & Ưu tiên biểu tượng trực quan:**
   - Gỡ bỏ thanh tìm kiếm và khối thống kê tháng khỏi trang chủ *Lịch thi* (giữ nguyên dữ liệu chi tiết ở tab *Thống kê*) để tối đa hóa không gian hiển thị lịch thi.

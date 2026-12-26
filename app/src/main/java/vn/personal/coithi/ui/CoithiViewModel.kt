@@ -74,6 +74,7 @@ data class CoithiUiState(
     val authUser: AuthUserInfo? = null,
     val isSyncing: Boolean = false,
     val availableUpdate: GitHubReleaseInfo? = null,
+    val latestFoundUpdate: GitHubReleaseInfo? = null,
     val checkingUpdate: Boolean = false,
     val pendingExcelImport: List<ScheduleItem>? = null,
     val pendingSyncCandidates: List<OneUniSyncCandidate>? = null,
@@ -636,24 +637,29 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun checkForUpdates(manual: Boolean) {
+    fun checkForUpdates(manual: Boolean, minIntervalMs: Long? = null) {
         if (_uiState.value.checkingUpdate) return
         _uiState.update { it.copy(checkingUpdate = true) }
         viewModelScope.launch {
+            val interval = minIntervalMs ?: if (manual) 0L else (12L * 60L * 60L * 1000L)
             val res = withContext(Dispatchers.IO) {
                 GitHubUpdateChecker.checkLatestRelease(
                     context = getApplication(),
                     currentVersionName = BuildConfig.VERSION_NAME,
                     currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-                    manual = manual
+                    manual = manual,
+                    minIntervalMs = interval
                 )
             }
             _uiState.update { it.copy(checkingUpdate = false) }
             when (res) {
                 is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
-                    _uiState.update { it.copy(availableUpdate = res.release) }
+                    _uiState.update {
+                        it.copy(availableUpdate = res.release, latestFoundUpdate = res.release)
+                    }
                 }
                 is GitHubUpdateChecker.CheckResult.UpToDate -> {
+                    _uiState.update { it.copy(latestFoundUpdate = null) }
                     if (manual) emitMessage("Bạn đang dùng phiên bản mới nhất (${BuildConfig.VERSION_NAME})")
                 }
                 is GitHubUpdateChecker.CheckResult.Error -> {
@@ -661,6 +667,20 @@ class CoithiViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 GitHubUpdateChecker.CheckResult.SkippedOrThrottled -> Unit
             }
+        }
+    }
+
+    fun checkForUpdatesOnSettingsOpen() {
+        if (_uiState.value.availableUpdate != null || _uiState.value.checkingUpdate) return
+        checkForUpdates(manual = false, minIntervalMs = 60_000L)
+    }
+
+    fun reopenDiscoveredUpdate() {
+        val found = _uiState.value.latestFoundUpdate
+        if (found != null) {
+            _uiState.update { it.copy(availableUpdate = found) }
+        } else {
+            checkForUpdates(manual = true)
         }
     }
 

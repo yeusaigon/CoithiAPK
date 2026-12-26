@@ -707,7 +707,8 @@ class MainActivity : ComponentActivity() {
                                                     onThemeModeChange = viewModel::setThemeMode,
                                                     onDynamicColorChange = viewModel::setDynamicColorEnabled,
                                                     onOpenFaqClick = { showFaqDialog = true },
-                                                    onCheckUpdatesClick = { viewModel.checkForUpdates(manual = true) },
+                                                    onAutoCheckUpdatesOnOpen = { viewModel.checkForUpdatesOnSettingsOpen() },
+                                                    onCheckUpdatesClick = { viewModel.reopenDiscoveredUpdate() },
                                                     onDeleteByMonths = viewModel::deleteAllByMonths,
                                                     onDeleteAll = viewModel::deleteAllSchedules
                                                 )

@@ -4,7 +4,7 @@
 
 > **Tải file cài đặt APK mới nhất:** Xem mục [Releases](https://github.com/yeusaigon/CoithiAPK/releases/latest) để tải file `.apk` đã ký sẵn (`minSdk 26` / Android 8.0+).
 
-## Tính năng chính (`v1.3.3`)
+## Tính năng chính (`v1.3.4`)
 - **Kiểm định 100 kịch bản biên & Cảnh báo hỗ trợ chủ động (`v1.3.1`):** Bộ test `111` ca (`100` kịch bản thực tế `Coithi100ScenariosTest` + `11` test lõi `CoithiCoreTest`) vá triệt để lỗi nhập Excel cột `Phòng thi` / ngày ISO `yyyy-MM-dd`, tách riêng thống kê `Tiết` & `Buổi`, nhận diện tuần giao thừa và nhãn `"Giám thị"` / `"Gác thi"` trong Lịch máy; cảnh báo ngay khi trùng tiết lúc lưu và tự kiểm tra quyền Thông báo / Báo thức chính xác trong *Cài đặt*.
 - **Tiện ích thực chiến cho Giảng viên coi thi:** Sửa nhanh phòng thi 1 chạm ngay trên thẻ lịch, tìm kiếm không dấu theo môn/phòng, cảnh báo trùng tiết và đếm ca trong ngày, sao chép nhanh ca thi gửi đồng nghiệp, và hiển thị phòng thi trên Hero + Widget.
 - **Lấy phòng thi tự động từ OneUni & Lịch điện thoại:** Nhận chia sẻ ảnh chụp màn hình OneUni (chạy offline Google ML Kit OCR) và đối chiếu phòng thi từ Lịch hệ thống (`READ_CALENDAR` / `CalendarContract`).

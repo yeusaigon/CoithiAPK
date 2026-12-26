@@ -39,13 +39,14 @@ object GitHubUpdateChecker {
         context: Context,
         currentVersionName: String,
         currentVersionCode: Long,
-        manual: Boolean
+        manual: Boolean,
+        minIntervalMs: Long = if (manual) 0L else AUTO_CHECK_INTERVAL_MS
     ): CheckResult {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (!manual) {
+        if (!manual && minIntervalMs > 0L) {
             val last = prefs.getLong(KEY_LAST_CHECK_MS, 0L)
-            if (now - last < AUTO_CHECK_INTERVAL_MS) return CheckResult.SkippedOrThrottled
+            if (now - last < minIntervalMs) return CheckResult.SkippedOrThrottled
         }
 
         val apiOutcome = fetchViaApi(currentVersionName)

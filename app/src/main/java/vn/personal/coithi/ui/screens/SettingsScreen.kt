@@ -297,11 +297,6 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = "Màu",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         ColorOptionChip(
                             label = "Coi Thi",
                             selected = !state.dynamicColorEnabled,

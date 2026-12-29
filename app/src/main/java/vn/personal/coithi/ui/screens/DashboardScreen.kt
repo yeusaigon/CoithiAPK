@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditCalendar
-import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MeetingRoom
@@ -162,7 +162,7 @@ fun DashboardScreen(
         }
     }
 
-    if (widthTier == ScreenWidthTier.EXPANDED) {
+    if (widthTier == ScreenWidthTier.EXPANDED && nextUpcoming != null) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -242,67 +242,76 @@ fun DashboardScreen(
             }
         }
     } else {
-        LazyColumn(
-            state = listState,
+        Box(
+            contentAlignment = Alignment.TopCenter,
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .background(MaterialTheme.colorScheme.surface)
         ) {
-            if (state.scanningOneUni) {
-                item {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (state.scanningOneUni) {
+                    item {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                 }
-            }
 
-            item {
-                HeroCountdownSection(
-                    nextUpcoming = nextUpcoming,
-                    countdown = countdown,
-                    timeMap = timeMap,
-                    semantic = semantic
-                )
-            }
+                if (nextUpcoming != null) {
+                    item {
+                        HeroCountdownSection(
+                            nextUpcoming = nextUpcoming,
+                            countdown = countdown,
+                            timeMap = timeMap,
+                            semantic = semantic
+                        )
+                    }
+                }
 
-            item {
-                FilterSegmentBar(
-                    selectedFilter = state.scheduleFilter,
-                    allCount = upcomingAll.size,
-                    onSelectFilter = onSelectFilter
-                )
-            }
-
-            if (filteredUpcoming.isEmpty()) {
                 item {
-                    DashboardEmptyState(
-                        hasTotalSchedules = state.schedules.isNotEmpty(),
-                        onAddSchedule = onOpenAddSchedule,
-                        onImportExcel = onOpenImportExcel,
-                        onScanOneUni = onOpenScanOneUni
+                    FilterSegmentBar(
+                        selectedFilter = state.scheduleFilter,
+                        allCount = upcomingAll.size,
+                        onSelectFilter = onSelectFilter
                     )
                 }
-            } else {
-                grouped.forEach { (monthKey, itemsInMonth) ->
-                    item(key = "header_$monthKey") {
-                        MonthGroupHeader(monthKey = monthKey, count = itemsInMonth.size)
-                    }
-                    items(itemsInMonth, key = { it.id }) { schedule ->
-                        ScheduleItemCard(
-                            schedule = schedule,
-                            timeMap = timeMap,
-                            insight = dayInsights[schedule.id],
-                            onQuickRoomClick = { quickRoomTarget = schedule },
-                            onCopySummary = {
-                                onCopySchedule(ScheduleCalculator.formatShareSummary(schedule, timeMap))
-                            },
-                            onAddGoogleCalendar = { openGoogleCalendar(schedule) },
-                            onExportSingleIcs = {
-                                onExportIcs(listOf(schedule), "lich_coi_thi_${schedule.id.take(8)}.ics")
-                            },
-                            onEdit = { onEditSchedule(schedule) },
-                            onDelete = { deleteTarget = schedule }
+
+                if (filteredUpcoming.isEmpty()) {
+                    item {
+                        DashboardEmptyState(
+                            hasTotalSchedules = state.schedules.isNotEmpty(),
+                            onAddSchedule = onOpenAddSchedule,
+                            onImportExcel = onOpenImportExcel,
+                            onScanOneUni = onOpenScanOneUni
                         )
+                    }
+                } else {
+                    grouped.forEach { (monthKey, itemsInMonth) ->
+                        item(key = "header_$monthKey") {
+                            MonthGroupHeader(monthKey = monthKey, count = itemsInMonth.size)
+                        }
+                        items(itemsInMonth, key = { it.id }) { schedule ->
+                            ScheduleItemCard(
+                                schedule = schedule,
+                                timeMap = timeMap,
+                                insight = dayInsights[schedule.id],
+                                onQuickRoomClick = { quickRoomTarget = schedule },
+                                onCopySummary = {
+                                    onCopySchedule(ScheduleCalculator.formatShareSummary(schedule, timeMap))
+                                },
+                                onAddGoogleCalendar = { openGoogleCalendar(schedule) },
+                                onExportSingleIcs = {
+                                    onExportIcs(listOf(schedule), "lich_coi_thi_${schedule.id.take(8)}.ics")
+                                },
+                                onEdit = { onEditSchedule(schedule) },
+                                onDelete = { deleteTarget = schedule }
+                            )
+                        }
                     }
                 }
             }
@@ -316,9 +325,9 @@ fun DashboardScreen(
             title = { Text("Xóa lịch coi thi?") },
             text = {
                 Text(
-                    "Bạn có chắc muốn xóa lịch môn \"${target.subject}\" ngày ${
+                    "Xóa ca thi \"${target.subject}\" (${
                         ScheduleCalculator.formatShortDate(target.examDateMillis)
-                    }?"
+                    })?"
                 )
             },
             confirmButton = {
@@ -540,8 +549,8 @@ fun DashboardScreen(
                     OutlinedTextField(
                         value = noteText,
                         onValueChange = { noteText = it },
-                        label = { Text("Phòng thi / Ghi chú") },
-                        placeholder = { Text("Ví dụ: Phòng X11.04") },
+                        label = { Text("Phòng thi") },
+                        placeholder = { Text("VD: Phòng X11.04") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -689,7 +698,7 @@ fun DashboardScreen(
 
 @Composable
 private fun HeroCountdownSection(
-    nextUpcoming: ScheduleItem?,
+    nextUpcoming: ScheduleItem,
     countdown: CountdownState,
     timeMap: Map<Int, PeriodTimeSlot>,
     semantic: vn.personal.coithi.ui.theme.SemanticTokens
@@ -712,203 +721,20 @@ private fun HeroCountdownSection(
         anim
     }
 
-    if (nextUpcoming != null) {
-        val heroColors = when (countdown.urgency) {
-            CountdownUrgency.ONGOING -> listOf(Color(0xFF7F1D1D), semantic.brandCrimson, semantic.brandAmber)
-            CountdownUrgency.URGENT -> listOf(Color(0xFF92400E), semantic.warning, semantic.brandAmber)
-            CountdownUrgency.NORMAL -> listOf(semantic.navyHeroStart, Color(0xFF00326B), semantic.brandAzure)
-        }
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            shadowElevation = 4.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-        ) {
-            Column(modifier = Modifier.background(Brush.linearGradient(heroColors))) {
-                if (countdown.urgency == CountdownUrgency.NORMAL) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                    ) {
-                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAzure))
-                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandCrimson))
-                        Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAmber))
-                    }
-                }
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = semantic.heroAccentText.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.45f))
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .alpha(pulseAlpha)
-                                        .clip(CircleShape)
-                                        .background(
-                                            when (countdown.urgency) {
-                                                CountdownUrgency.ONGOING -> semantic.brandCrimson
-                                                CountdownUrgency.URGENT -> semantic.heroAccentText
-                                                CountdownUrgency.NORMAL -> semantic.brandAmber
-                                            }
-                                        )
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = semantic.heroAccentText,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "Sắp tới",
-                                    color = semantic.heroAccentText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CalendarMonth,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
-                                color = Color.White.copy(alpha = 0.9f),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = nextUpcoming.subject,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = Color(0xFFDBEAFE),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
-                                color = Color(0xFFDBEAFE),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        val roomPart = nextUpcoming.note.trim()
-                        if (roomPart.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.MeetingRoom,
-                                    contentDescription = null,
-                                    tint = semantic.heroAccentText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = roomPart,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Timer,
-                                contentDescription = "Đếm ngược",
-                                tint = Color(0xFFDBEAFE),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = countdown.text,
-                                color = semantic.heroAccentText,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = TextStyle(fontFeatureSettings = "tnum")
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-        ) {
-            Column(
-                modifier = Modifier.background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    )
-                )
-            ) {
+    val heroColors = when (countdown.urgency) {
+        CountdownUrgency.ONGOING -> listOf(Color(0xFF7F1D1D), semantic.brandCrimson, semantic.brandAmber)
+        CountdownUrgency.URGENT -> listOf(Color(0xFF92400E), semantic.warning, semantic.brandAmber)
+        CountdownUrgency.NORMAL -> listOf(semantic.navyHeroStart, Color(0xFF00326B), semantic.brandAzure)
+    }
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+    ) {
+        Column(modifier = Modifier.background(Brush.linearGradient(heroColors))) {
+            if (countdown.urgency == CountdownUrgency.NORMAL) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -918,31 +744,156 @@ private fun HeroCountdownSection(
                     Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandCrimson))
                     Box(modifier = Modifier.weight(1f).height(4.dp).background(semantic.brandAmber))
                 }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(22.dp)
+            }
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(48.dp)
+                        shape = RoundedCornerShape(50),
+                        color = semantic.heroAccentText.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, semantic.heroAccentText.copy(alpha = 0.45f))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .alpha(pulseAlpha)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when (countdown.urgency) {
+                                            CountdownUrgency.ONGOING -> semantic.brandCrimson
+                                            CountdownUrgency.URGENT -> semantic.heroAccentText
+                                            CountdownUrgency.NORMAL -> semantic.brandAmber
+                                        }
+                                    )
+                            )
                             Icon(
-                                Icons.Outlined.EventAvailable,
+                                imageVector = Icons.Outlined.NotificationsActive,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                tint = semantic.heroAccentText,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Sắp tới",
+                                color = semantic.heroAccentText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Chưa có lịch thi sắp tới",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CalendarMonth,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = ScheduleCalculator.formatShortDate(nextUpcoming.examDateMillis),
+                            color = Color.White.copy(alpha = 0.9f),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
+                Text(
+                    text = nextUpcoming.subject,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFFDBEAFE),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = ScheduleCalculator.formatScheduleTimeLine(nextUpcoming, timeMap),
+                            color = Color(0xFFDBEAFE),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    val roomPart = nextUpcoming.note.trim()
+                    if (roomPart.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MeetingRoom,
+                                contentDescription = null,
+                                tint = semantic.heroAccentText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = roomPart,
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Timer,
+                            contentDescription = "Đếm ngược",
+                            tint = Color(0xFFDBEAFE),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = countdown.text,
+                            color = semantic.heroAccentText,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
                 }
             }
         }

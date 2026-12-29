@@ -392,20 +392,21 @@ class MainActivity : ComponentActivity() {
                                                             ) {
                                                                 Image(
                                                                     painter = painterResource(id = R.drawable.coithi_mark),
-                                                                    contentDescription = null,
+                                                                    contentDescription = "Coi Thi",
                                                                     contentScale = ContentScale.Fit,
                                                                     modifier = Modifier
                                                                         .fillMaxSize()
                                                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                                                 )
                                                             }
+                                                        } else {
+                                                            Text(
+                                                                text = activeTab.title,
+                                                                style = MaterialTheme.typography.titleLarge,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
                                                         }
-                                                        Text(
-                                                            text = activeTab.title,
-                                                            style = MaterialTheme.typography.titleLarge,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
                                                     }
                                                 },
                                                 actions = {
@@ -429,15 +430,6 @@ class MainActivity : ComponentActivity() {
                                                                     expanded = showToolsMenu,
                                                                     onDismissRequest = { showToolsMenu = false }
                                                                 ) {
-                                                                    DropdownMenuItem(
-                                                                        text = { Text("Tạo lịch thi mới") },
-                                                                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                                                                        onClick = {
-                                                                            showToolsMenu = false
-                                                                            editingSchedule = null
-                                                                            formOpen = true
-                                                                        }
-                                                                    )
                                                                     DropdownMenuItem(
                                                                         text = { Text("Nhập từ Excel (.xlsx)") },
                                                                         leadingIcon = { Icon(Icons.Outlined.FileUpload, contentDescription = null) },

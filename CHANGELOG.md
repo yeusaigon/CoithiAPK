@@ -1,5 +1,12 @@
 # Changelog — Coi Thi (Android APK)
 
+## v1.3.5 (`versionCode 11` — 2026-12-29)
+- **Tinh gọn toàn bộ giao diện & Lược bỏ mô tả trùng lặp:**
+  - **Trang chủ & `TopAppBar`:** Bỏ chữ `Coi Thi` lặp cạnh logo ở Trang chủ; gộp 2 khung trạng thái trống thành 1 khối duy nhất khi chưa có lịch (khi đã có lịch, thẻ Đếm ngược **Sắp tới** giữ nguyên ở đầu trang); bỏ `"Tạo lịch thi mới"` khỏi menu `⋮` vì đã có nút nổi `+ Thêm lịch`.
+  - **Thu nhập:** Gỡ 2 nút `Đơn giá` và `Xuất PDF A4` trùng với `TopAppBar`, thu gọn công tắc thành 1 dòng *"Kèm ngày thi (bảng & PDF)"*, rút `"Tất cả thời gian"` → `"Tất cả"`, bỏ khung xám lồng nhau và thay chữ `"Ngày thi:"` bằng icon lịch.
+  - **Thống kê (`Tổng 6 tháng`):** Gỡ 6 thẻ lặp lại dữ liệu bên dưới biểu đồ và gắn trực tiếp pill `buổi` / `tiết` lên từng dòng biểu đồ.
+  - **Form & Hướng dẫn (`?`):** Bỏ nhãn lặp `"Chọn buổi coi thi (ưu tiên)"`, rút gọn `"Phòng thi / Ghi chú"`, cập nhật hướng dẫn súc tích 2 phần đủ tính năng OneUni / Lịch máy / sửa phòng 1 chạm; bỏ nhãn `"Màu"` thừa trong *Cài đặt*.
+
 ## v1.3.4 (`versionCode 10` — 2026-12-26)
 - **Thẻ Tác giả & Cập nhật tinh gọn (`SettingsScreen`):**
   - Thiết kế chuyên nghiệp, tối giản chỉ gồm: logo & tên phần mềm (**Coi Thi**), tên tác giả (**Phan Minh Trí**), số phiên bản (`BuildConfig.VERSION_NAME`), ngày cập nhật (`BuildConfig.BUILD_DATE`) và nút **Cập nhật**.

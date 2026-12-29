@@ -271,11 +271,6 @@ fun ScheduleFormSheet(
                     }
                 }
             } else {
-                Text(
-                    text = "Chọn buổi coi thi (ưu tiên)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -330,8 +325,8 @@ fun ScheduleFormSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("Ghi chú (Phòng thi, cơ sở...)") },
-                placeholder = { Text("Ví dụ: Phòng B2.03") },
+                label = { Text("Phòng thi / Ghi chú") },
+                placeholder = { Text("VD: Phòng B2.03") },
                 maxLines = 3,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
